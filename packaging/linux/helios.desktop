@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Helios
+Comment=Count the hours you build with AI
+Exec=helios-app
+Icon=helios
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=dev.helios.app

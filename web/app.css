@@ -1,0 +1,64 @@
+/* The desktop app's additions to the site's styles (base.css and style.css,
+   served by the helios CLI). Every color comes from base.css. */
+@font-face { font-family: "Geist"; font-weight: 400 700; font-display: swap; src: url("fonts/geist.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 400 500; font-display: swap; src: url("fonts/geist-mono.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-display: swap; src: url("fonts/instrument-serif.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; font-display: swap; src: url("fonts/instrument-serif-italic.woff2") format("woff2"); }
+
+/* A window, not a website: no links to other pages, no sign-in, and nothing to select by accident. */
+html[data-app] .nav :is(.links, .account, .guest-only) { display: none !important; }
+html[data-app] .nav { padding: 0 24px; height: 56px; -webkit-user-select: none; user-select: none; }
+html[data-app] .nav .brand { pointer-events: none; }
+html[data-app] .wrap { padding: 0 24px; }
+html[data-app] .dash-head { padding-top: 20px; }
+html[data-app] .dash-title h1 { margin-top: 0; }
+
+/* What is happening now: one line that lights up while an agent works. */
+.app-now { display: flex; align-items: center; gap: 10px; margin: 18px 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: 14.5px; color: var(--muted); box-shadow: var(--card-shadow); transition: border-color 400ms var(--ease), background-color 400ms var(--ease); }
+.app-now .dot { background: var(--faint); }
+.app-now b { color: var(--text); font-weight: 600; }
+.app-now .now-ago { margin-left: auto; font: 12px var(--mono); color: var(--faint); white-space: nowrap; }
+.app-now.working { border-color: var(--good-line); background: var(--good-soft); color: var(--text); }
+.app-now.working .dot { background: var(--good); animation: pulse 2s infinite; }
+/* A number that just changed glows for a moment. */
+.stat .value.bump { animation: bump 1.2s var(--ease); }
+@keyframes bump { 0% { color: var(--accent); transform: translateY(-2px); } 100% { color: inherit; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stat .value.bump, .app-now.working .dot { animation: none; } }
+
+/* The first start. */
+.app-welcome { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; margin: 18px 0 16px; padding: 32px; border-radius: var(--r-lg); background: var(--field); color: var(--field-text); }
+.app-welcome h2 { margin: 6px 0 12px; font: 400 clamp(30px, 3.6vw, 42px)/1.05 var(--display); letter-spacing: -0.015em; text-wrap: balance; }
+.app-welcome .muted { color: var(--field-muted); max-width: 52ch; }
+.app-welcome .eyebrow { margin: 0; font: 500 12px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.app-welcome .actions { display: flex; gap: 10px; margin: 22px 0 0; }
+.app-welcome .btn:not(.primary) { --btn: transparent; color: var(--field-text); border-color: var(--field-line); }
+.app-welcome .btn.primary { --btn: var(--accent); color: var(--on-accent); }
+.welcome-steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: step; align-self: center; }
+.welcome-steps li { display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; counter-increment: step; }
+.welcome-steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--field-line); font: 500 13px var(--mono); color: var(--field-muted); }
+.welcome-steps b { font-weight: 600; }
+.welcome-steps span { font-size: 13.5px; color: var(--field-muted); }
+.welcome-steps code { background: color-mix(in srgb, var(--field-text) 12%, transparent); color: var(--field-text); }
+.app-welcome .msg { margin: 14px 0 0; font-size: 14px; }
+@media (max-width: 760px) { .app-welcome { grid-template-columns: 1fr; padding: 24px; } }
+
+/* About and status. */
+.app-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.app-dialog::backdrop { background: color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter: blur(3px); }
+.app-dialog[open] { animation: rise 180ms var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; }
+.dialog-head h2 { margin: 0; font: 400 30px/1 var(--display); }
+.app-dialog h3 { margin: 20px 0 8px; font-size: 14px; font-weight: 600; }
+.about { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13.5px; }
+.about dt { color: var(--muted); }
+.about dd { margin: 0; font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.status-rows { border: 1px solid var(--line); border-radius: var(--r-md); }
+.status-rows .item { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 8px 12px; font-size: 13px; }
+.status-rows .item + .item { border-top: 1px solid var(--line); }
+.status-rows .item b { font-weight: 500; }
+.status-rows .item span { color: var(--muted); overflow-wrap: anywhere; }
+.app-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.app-dialog .fine { font-size: 12.5px; margin: 16px 0 0; }
+.msg.ok { color: var(--good); }
+.msg.bad { color: var(--bad); }

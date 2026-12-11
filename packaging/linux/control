@@ -1,0 +1,13 @@
+Package: helios-app
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: part-avocado <https://github.com/part-avocado/helios-sdk>
+Installed-Size: @SIZE@
+Recommends: libwebkitgtk-6.0-4, xdg-utils
+Section: utils
+Priority: optional
+Homepage: https://github.com/part-avocado/helios-sdk
+Description: Helios: count the hours you build with AI
+ A desktop app for helios. It installs the helios command, sets up hooks
+ in your coding agents, and shows your time per day and per project as you
+ work. Everything is read from logs on this computer.

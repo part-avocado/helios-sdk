@@ -1,0 +1,20 @@
+	<!-- The desktop app's own part of the page: what is happening now, and the first start's setup. -->
+	<section class="app-now" id="app-now" aria-live="polite">
+		<span class="dot" id="now-dot"></span>
+		<span id="now-text">Waiting for your first prompt…</span>
+		<span class="now-ago" id="now-ago"></span>
+	</section>
+	<section class="app-welcome" id="app-welcome" hidden>
+		<div class="welcome-copy">
+			<p class="eyebrow">Welcome to Helios</p>
+			<h2>Count the hours you build with AI, by itself.</h2>
+			<p class="muted">Helios reads the logs your coding agents already keep, and adds hooks to Claude Code, Codex, Amp, Cursor, and the rest so each prompt counts the moment you send it. Everything stays on this computer.</p>
+			<p class="actions"><button class="btn primary" type="button" id="welcome-setup">Start tracking</button><button class="btn" type="button" id="welcome-later">Not now</button></p>
+			<p class="msg" id="welcome-msg" role="status" hidden></p>
+		</div>
+		<ol class="welcome-steps">
+			<li><b>Installs the helios command</b><span>So <code>helios</code> works in your terminal too.</span></li>
+			<li><b>Finds your agents</b><span>And keeps their history from being deleted after 30 days.</span></li>
+			<li><b>Counts as you work</b><span>This window updates as each prompt lands.</span></li>
+		</ol>
+	</section>

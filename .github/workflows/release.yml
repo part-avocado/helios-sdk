@@ -1,0 +1,53 @@
+# Pushing a tag such as v0.1.0 publishes a release with the app's installers
+# for Windows, macOS, and Linux. Each ships the helios CLI named in
+# HELIOS_VERSION and the Neutron core named in NEUTRON_VERSION.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-latest }
+          - { os: windows, runner: ubuntu-latest }
+          - { os: macos, runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test ./...
+      - if: matrix.os == 'windows'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: scripts/package.sh ${{ matrix.os }} dist "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: dist/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: (cd dist && sha256sum * >checksums.txt)
+      # The release notes are this version's section of CHANGELOG.md, or GitHub's own when it has none.
+      - run: |
+          : > notes.md
+          if [ -f CHANGELOG.md ]; then awk -v v="## $GITHUB_REF_NAME" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md; fi
+          if [ -s notes.md ]; then notes="--notes-file notes.md"; else notes="--generate-notes"; fi
+          gh release create "$GITHUB_REF_NAME" dist/* $notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,88 @@
+//go:build !windows
+
+package main
+
+import (
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+func hideWindow(*exec.Cmd) {}
+
+func openBrowser(url string) {
+	name := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		name = "open"
+	}
+	if err := exec.Command(name, url).Start(); err != nil {
+		log.Printf("open %s yourself: %v", url, err)
+	}
+}
+
+// showError tells someone who started the app from a menu or the Dock,
+// with no terminal to read, why it stopped.
+func showError(msg string) {
+	if runtime.GOOS == "darwin" {
+		exec.Command("osascript", "-e", `display alert "Helios" message `+quote(msg)).Run()
+		return
+	}
+	for _, c := range [][]string{{"zenity", "--error", "--title=Helios", "--text=" + msg}, {"kdialog", "--error", msg}, {"notify-send", "Helios", msg}} {
+		if exec.Command(c[0], c[1:]...).Run() == nil {
+			return
+		}
+	}
+}
+
+func quote(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+// addToPath puts dir on the PATH of new terminals, as install.sh does, so
+// `helios` works there. It returns the file it changed, or "" when it
+// changed nothing.
+func addToPath(dir string) string {
+	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+		if filepath.Clean(p) == filepath.Clean(dir) {
+			return ""
+		}
+	}
+	home, _ := os.UserHomeDir()
+	line := `export PATH="` + dir + `:$PATH"`
+	var profile string
+	switch shell := os.Getenv("SHELL"); {
+	case strings.HasSuffix(shell, "/zsh") || (shell == "" && runtime.GOOS == "darwin"):
+		profile = filepath.Join(home, ".zshrc")
+		if d := os.Getenv("ZDOTDIR"); d != "" {
+			profile = filepath.Join(d, ".zshrc")
+		}
+	case strings.HasSuffix(shell, "/bash"):
+		profile = filepath.Join(home, ".bashrc")
+		if runtime.GOOS == "darwin" {
+			profile = filepath.Join(home, ".bash_profile")
+		}
+	case strings.HasSuffix(shell, "/fish"):
+		cfg := os.Getenv("XDG_CONFIG_HOME")
+		if cfg == "" {
+			cfg = filepath.Join(home, ".config")
+		}
+		profile = filepath.Join(cfg, "fish", "conf.d", "helios.fish")
+		line = `fish_add_path "` + dir + `"`
+	default:
+		profile = filepath.Join(home, ".profile")
+	}
+	if b, err := os.ReadFile(profile); err == nil && strings.Contains(string(b), line) {
+		return ""
+	}
+	os.MkdirAll(filepath.Dir(profile), 0o755)
+	f, err := os.OpenFile(profile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	f.WriteString("\n# Added by the helios installer\n" + line + "\n")
+	return profile
+}
