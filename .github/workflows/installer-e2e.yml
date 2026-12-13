@@ -89,7 +89,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb openbox wmctrl imagemagick dbus-x11 desktop-file-utils >/dev/null
+          sudo apt-get install -y -qq xvfb openbox wmctrl xdotool imagemagick dbus-x11 desktop-file-utils >/dev/null
           ${{ matrix.webkit && 'sudo apt-get install -y -qq libwebkitgtk-6.0-4 >/dev/null' || 'true' }}
           Xvfb :99 -screen 0 1440x960x24 >/tmp/xvfb.log 2>&1 &
           sleep 2

@@ -161,7 +161,16 @@ have=$("$CLI" -version 2>/dev/null | sed 's/^helios //')
 sleep 8
 shot window-first-start
 
-# "Start tracking" runs `helios setup -yes` (POST /app/setup, which the button sends).
+# "Start tracking" runs `helios setup -yes`. On Linux, click the button in the
+# window (where openbox puts it on the 1440x960 screen); elsewhere, send what it sends.
+if [ "$os" = Linux ] && [ "$ENGINE" != browser ]; then
+	xdotool search --name '^Helios$' getwindowgeometry >>"$out/click.log" 2>&1
+	xdotool mousemove 265 561 click 1
+	for _ in $(seq 90); do [ -e "$DATA/app/setup-done" ] && break; sleep 1; done
+	[ -e "$DATA/app/setup-done" ] && res setup-click PASS "clicking Start tracking ran helios setup" || res setup-click FAIL "no setup-done 90 s after the click"
+	sleep 2
+	shot window-after-click
+fi
 setup=$(curl -fsS --max-time 120 -X POST -H 'X-Helios-App: 1' "$api/app/setup")
 echo "$setup" >"$out/setup.json"
 case "$setup" in
