@@ -14,6 +14,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $Installer = (Resolve-Path $Installer).Path
 foreach ($v in 'HELIOS_SERVER', 'HELIOS_KEY', 'HELIOS_CLOUD', 'HELIOS_DATA_DIR', 'HELIOS_INSTALL_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
+$realProfile = $env:USERPROFILE
 $instDir = Join-Path $realLocal 'Programs\Helios App'
 $app = Join-Path $instDir 'helios-app.exe'
 $api = 'http://127.0.0.1:7879'
@@ -45,6 +46,7 @@ function Shot($name) {
 function Info { try { Invoke-RestMethod -TimeoutSec 3 "$api/app/info" } catch { $null } }
 function StartApp($log) {
 	$script:proc = Start-Process $app -PassThru -RedirectStandardError "$out\$log.err"
+	if (-not $script:proc) { return $false }
 	for ($i = 0; $i -lt 60 -and -not (Info); $i++) { Start-Sleep -Milliseconds 500 }
 	for ($i = 0; $i -lt 60; $i++) {
 		$script:engine = (Info).engine
@@ -79,11 +81,11 @@ if ($NoWebView2) {
 	New-Item -ItemType Directory -Force $empty | Out-Null
 	$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $empty
 }
+# Install, silently, as the installer's own UI would. (Before the throwaway
+# profile: Windows works out the install folder from USERPROFILE.)
+$p = Start-Process $Installer -ArgumentList '/S' -Wait -PassThru
 NewHome
 $firstHome = $env:USERPROFILE; $firstCli = $cli; $firstData = $data
-
-# Install, silently, as the installer's own UI would.
-$p = Start-Process $Installer -ArgumentList '/S' -Wait -PassThru
 $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Helios.lnk'
 $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Helios App' -ErrorAction SilentlyContinue
 if ($p.ExitCode -eq 0 -and (Test-Path $app) -and (Test-Path $lnk) -and $reg) { Res install PASS "setup /S into $instDir, Start menu shortcut and uninstall entry ($($reg.DisplayVersion))" }
@@ -188,6 +190,7 @@ $env:USERPROFILE = $firstHome; $env:LOCALAPPDATA = "$firstHome\Local"; $env:APPD
 
 # Uninstall while the app is open, as from Settings > Apps.
 $null = StartApp run-uninstall
+$env:USERPROFILE = $realProfile
 Start-Process "$instDir\uninstall.exe" -ArgumentList '/S' -Wait
 for ($i = 0; $i -lt 30 -and (Test-Path $instDir); $i++) { Start-Sleep 1 }
 $reg = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Helios App'

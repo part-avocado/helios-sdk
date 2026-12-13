@@ -55,13 +55,16 @@ descendants() { # pid
 	local c
 	for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done
 }
+# The app's own processes, not the browser it opened.
 app_pids() {
 	{
 		echo $APPPID
 		descendants $APPPID
 		# macOS runs WebKit's processes as XPC services, not as the host's children.
-		[ "$os" = Darwin ] && pgrep -f 'com.apple.WebKit.(WebContent|Networking|GPU)'
-	} | sort -u
+		[ "$os" = Darwin ] && [ "$ENGINE" != browser ] && pgrep -f 'com.apple.WebKit.(WebContent|Networking|GPU)'
+	} | sort -u | while read -r p; do
+		case $(ps -o comm= -p "$p" 2>/dev/null) in *chrome* | *firefox* | *Safari* | *xdg-open* | cat | "") ;; *) echo "$p" ;; esac
+	done
 }
 cpu_secs() { # pid
 	if [ -r /proc/$1/stat ]; then

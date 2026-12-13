@@ -13,10 +13,36 @@ on:
         default: v0.1.1
 
 env:
-  RELEASE: ${{ inputs.release || 'v0.1.1' }}
+  # On a push, the installers are built from the pushed code, or come from
+  # v0.1.1 when the commit message says [release]; by hand, from any release.
+  RELEASE: ${{ contains(github.event.head_commit.message, '[release]') && 'v0.1.1' || inputs.release || '' }}
 
 jobs:
+  build:
+    if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[release]')
+    strategy:
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-latest }
+          - { os: windows, runner: ubuntu-latest }
+          - { os: macos, runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - if: matrix.os == 'windows'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: scripts/package.sh ${{ matrix.os }} dist v0.1.1-e2e
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.os }}
+          path: dist/*
+
   test:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -43,7 +69,14 @@ jobs:
       OUT: ${{ github.workspace }}/e2e-out
     steps:
       - uses: actions/checkout@v7
+      - if: env.RELEASE == ''
+        uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          path: rel
+          merge-multiple: true
       - name: Download the installer
+        if: env.RELEASE != ''
         shell: bash
         run: |
           mkdir -p rel && cd rel
