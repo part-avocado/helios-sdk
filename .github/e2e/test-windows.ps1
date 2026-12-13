@@ -34,18 +34,37 @@ function NewHome {
 	$script:data = "$h\Local\helios"
 }
 Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
 public static class Win {
 	[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
 	[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+	[DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+	[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+	[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+	delegate bool EnumProc(IntPtr h, IntPtr l);
 	public struct RECT { public int L, T, R, B; }
+	// The top-level windows of a process, with their titles.
+	public static List<KeyValuePair<IntPtr, string>> Windows(uint pid) {
+		var list = new List<KeyValuePair<IntPtr, string>>();
+		EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); list.Add(new KeyValuePair<IntPtr, string>(h, sb.ToString())); } return true; }, IntPtr.Zero);
+		return list;
+	}
 }
 '@
 function Shot($name) {
 	Start-Sleep 1
 	# The window itself when there is one: the runner's screen may show something else on top.
-	$w = Get-Process neutron-webview2-host, msedge, chrome, firefox -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
-	if ($w) {
+	$hwnd = [IntPtr]::Zero; $what = ''
+	foreach ($pp in Get-Process neutron-webview2-host, msedge, chrome, firefox -ErrorAction SilentlyContinue) {
+		foreach ($kv in [Win]::Windows([uint32]$pp.Id)) {
+			$r = New-Object Win+RECT; $null = [Win]::GetWindowRect($kv.Key, [ref]$r)
+			"window of $($pp.ProcessName): '$($kv.Value)' visible=$([Win]::IsWindowVisible($kv.Key)) rect=$($r.L),$($r.T),$($r.R),$($r.B)" | Add-Content "$out\windows.log"
+			if ($hwnd -eq [IntPtr]::Zero -and [Win]::IsWindowVisible($kv.Key) -and $kv.Value -and ($r.R - $r.L) -gt 200) { $hwnd = $kv.Key; $what = "$($pp.ProcessName): $($kv.Value)" }
+		}
+	}
+	if ($hwnd -ne [IntPtr]::Zero) {
+		$w = [pscustomobject]@{ MainWindowHandle = $hwnd; ProcessName = $what }
 		try {
 			# Draws the window as it is, even under other windows (PW_RENDERFULLCONTENT).
 			$r = New-Object Win+RECT
