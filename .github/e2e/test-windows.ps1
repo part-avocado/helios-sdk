@@ -15,6 +15,7 @@ $Installer = (Resolve-Path $Installer).Path
 foreach ($v in 'HELIOS_SERVER', 'HELIOS_KEY', 'HELIOS_CLOUD', 'HELIOS_DATA_DIR', 'HELIOS_INSTALL_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
 $realProfile = $env:USERPROFILE
+$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Helios.lnk'
 $instDir = Join-Path $realLocal 'Programs\Helios App'
 $app = Join-Path $instDir 'helios-app.exe'
 $api = 'http://127.0.0.1:7879'
@@ -32,8 +33,29 @@ function NewHome {
 	$script:cli = "$h\Local\Programs\helios\helios.exe"
 	$script:data = "$h\Local\helios"
 }
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System; using System.Drawing; using System.Runtime.InteropServices;
+public static class Win {
+	[DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+	[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+	[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+	struct RECT { public int L, T, R, B; }
+	// Draws a window as it is, even under other windows (PW_RENDERFULLCONTENT).
+	public static Bitmap Capture(IntPtr h) {
+		RECT r; GetWindowRect(h, out r);
+		var bmp = new Bitmap(r.R - r.L, r.B - r.T);
+		using (var g = Graphics.FromImage(bmp)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); }
+		return bmp;
+	}
+}
+'@
 function Shot($name) {
 	Start-Sleep 1
+	# The window itself when there is one: the runner's screen may show something else on top.
+	$w = Get-Process neutron-webview2-host, msedge, chrome, firefox -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+	if ($w) {
+		try { [Win]::Capture($w.MainWindowHandle).Save("$out\$name.png", [System.Drawing.Imaging.ImageFormat]::Png); return "screenshot $name.png (window)" } catch { "window capture failed: $_" }
+	}
 	try {
 		$b = [System.Windows.Forms.SystemInformation]::VirtualScreen
 		$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -77,16 +99,20 @@ $os = Get-CimInstance Win32_OperatingSystem
 $wv2 = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
 Res platform INFO "$($os.Caption) $($os.Version) $arch, WebView2 Runtime $wv2$(if ($NoWebView2) { ' (hidden from the app)' })"
 if ($NoWebView2) {
-	$empty = Join-Path $env:RUNNER_TEMP 'no-webview2'
-	New-Item -ItemType Directory -Force $empty | Out-Null
-	$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $empty
+	# As on Windows 10 without the runtime: its folder and registration are gone.
+	Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+	Rename-Item "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView" 'EdgeWebView.off'
+	foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients', 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients', 'HKCU:\Software\Microsoft\EdgeUpdate\Clients') {
+		$id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+		if (Test-Path "$k\$id") { Rename-Item "$k\$id" "$id.off" }
+	}
+	Res no-webview2 INFO "runtime folder present: $(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView")"
 }
 # Install, silently, as the installer's own UI would. (Before the throwaway
 # profile: Windows works out the install folder from USERPROFILE.)
 $p = Start-Process $Installer -ArgumentList '/S' -Wait -PassThru
 NewHome
 $firstHome = $env:USERPROFILE; $firstCli = $cli; $firstData = $data
-$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Helios.lnk'
 $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Helios App' -ErrorAction SilentlyContinue
 if ($p.ExitCode -eq 0 -and (Test-Path $app) -and (Test-Path $lnk) -and $reg) { Res install PASS "setup /S into $instDir, Start menu shortcut and uninstall entry ($($reg.DisplayVersion))" }
 else { Res install FAIL "exit $($p.ExitCode), app $(Test-Path $app), shortcut $(Test-Path $lnk), registry $([bool]$reg)" }
