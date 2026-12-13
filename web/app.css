@@ -24,9 +24,10 @@ html[data-app] .dash-title h1 { margin-top: 0; }
 .stat .value.bump { animation: bump 1.2s var(--ease); }
 @keyframes bump { 0% { color: var(--accent); transform: translateY(-2px); } 100% { color: inherit; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .stat .value.bump, .app-now.working .dot { animation: none; } }
-/* WebKitGTK draws every frame of an animation in full, so an endless pulse
-   kept Linux busy at more than a core while idle. A few beats say the same. */
-html[data-app="linux"] .dot { animation-iteration-count: 3 !important; }
+/* WebKitGTK draws every frame of an animation in full, and the dashboard
+   restarts its pulse with each refresh, which kept Linux busy at a core or
+   more while idle. The dots hold still there. */
+html[data-app="linux"] .dot { animation: none !important; }
 
 /* The first start. */
 .app-welcome { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; margin: 18px 0 16px; padding: 32px; border-radius: var(--r-lg); background: var(--field); color: var(--field-text); }

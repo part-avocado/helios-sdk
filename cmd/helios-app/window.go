@@ -90,7 +90,8 @@ func openWindow(url, origin string) (*window, error) {
 		"--neutron-profile="+profile,
 		"--neutron-name=Helios",
 		"--neutron-allow-origin="+origin)
-	hideWindow(cmd)
+	// Not hideWindow: the host has no console to hide, and Windows would
+	// apply its "start hidden" to the host's first window instead.
 	cmd.Stderr = log.Writer()
 	in, err := cmd.StdinPipe()
 	if err != nil {
