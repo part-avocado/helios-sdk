@@ -25,15 +25,11 @@ var job = func() syscall.Handle {
 	h, _, _ := kernel32.NewProc("CreateJobObjectW").Call(0, 0)
 	// JOBOBJECT_EXTENDED_LIMIT_INFORMATION with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.
 	var info struct {
-		perProcessUserTimeLimit, perJobUserTimeLimit int64
-		limitFlags                                   uint32
-		minWorkingSet, maxWorkingSet                 uintptr
-		activeProcessLimit                           uint32
-		affinity                                     uintptr
-		priorityClass, schedulingClass               uint32
-		io                                           [6]uint64
-		processMemoryLimit, jobMemoryLimit           uintptr
-		peakProcessMemory, peakJobMemory             uintptr
+		basicLimit
+		_                                  [(8 - unsafe.Sizeof(basicLimit{})%8) % 8]byte // C aligns the next field to 8 on 386 too
+		io                                 [6]uint64
+		processMemoryLimit, jobMemoryLimit uintptr
+		peakProcessMemory, peakJobMemory   uintptr
 	}
 	info.limitFlags = 0x2000
 	kernel32.NewProc("SetInformationJobObject").Call(h, 9, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info))
@@ -41,6 +37,16 @@ var job = func() syscall.Handle {
 }()
 
 var kernel32 = syscall.NewLazyDLL("kernel32.dll")
+
+// basicLimit is JOBOBJECT_BASIC_LIMIT_INFORMATION.
+type basicLimit struct {
+	perProcessUserTimeLimit, perJobUserTimeLimit int64
+	limitFlags                                   uint32
+	minWorkingSet, maxWorkingSet                 uintptr
+	activeProcessLimit                           uint32
+	affinity                                     uintptr
+	priorityClass, schedulingClass               uint32
+}
 
 // tie ends p when the app ends.
 func tie(p *os.Process) {

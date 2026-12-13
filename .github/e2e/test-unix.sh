@@ -55,7 +55,7 @@ descendants() { # pid
 	local c
 	for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done
 }
-# The app's own processes, not the browser it opened.
+# The app's own processes and its web view's, not the browser it opened.
 app_pids() {
 	{
 		echo $APPPID
@@ -63,7 +63,7 @@ app_pids() {
 		# macOS runs WebKit's processes as XPC services, not as the host's children.
 		[ "$os" = Darwin ] && [ "$ENGINE" != browser ] && pgrep -f 'com.apple.WebKit.(WebContent|Networking|GPU)'
 	} | sort -u | while read -r p; do
-		case $(ps -o comm= -p "$p" 2>/dev/null) in *chrome* | *firefox* | *Safari* | *xdg-open* | cat | "") ;; *) echo "$p" ;; esac
+		case $(ps -o comm= -p "$p" 2>/dev/null) in *helios* | sh | */sh | *neutron* | *WebKit* | bwrap | xdg-dbus-proxy) echo "$p" ;; esac
 	done
 }
 cpu_secs() { # pid
@@ -72,6 +72,23 @@ cpu_secs() { # pid
 	else
 		ps -o time= -p "$1" | awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }'
 	fi
+}
+measure_idle() { # check-name
+	local pids total_rss=0 total_cpu=0 p rss c1 cpu
+	pids=$(app_pids)
+	for p in $pids; do echo "$p $(cpu_secs "$p")"; done >"$out/cpu0.txt"
+	sleep 30
+	: >"$out/resources-$1.txt"
+	for p in $pids; do
+		rss=$(ps -o rss= -p "$p" 2>/dev/null | tr -d ' ')
+		[ -n "$rss" ] || continue
+		c1=$(cpu_secs "$p")
+		cpu=$(awk -v a="$(awk -v p="$p" '$1 == p { print $2 }' "$out/cpu0.txt")" -v b="$c1" 'BEGIN { printf "%.2f", (b - a) / 30 * 100 }')
+		echo "$p $(ps -o comm= -p "$p" | head -c 60) rss=${rss}KB cpu=${cpu}%" >>"$out/resources-$1.txt"
+		total_rss=$((total_rss + rss))
+		total_cpu=$(awk -v a="$total_cpu" -v b="$cpu" 'BEGIN { print a + b }')
+	done
+	res "$1" INFO "$(echo "$pids" | wc -w | tr -d ' ') processes, $((total_rss / 1024)) MB RSS, ${total_cpu}% CPU over 30 s"
 }
 quit_window() {
 	if [ "$os" = Darwin ]; then
@@ -174,22 +191,7 @@ kill $second 2>/dev/null
 
 # Idle memory and CPU.
 sleep 40
-pids=$(app_pids)
-for p in $pids; do echo "$p $(cpu_secs "$p")"; done >"$out/cpu0.txt"
-sleep 30
-total_rss=0 total_cpu=0
-: >"$out/resources.txt"
-for p in $pids; do
-	rss=$(ps -o rss= -p "$p" 2>/dev/null | tr -d ' ')
-	[ -n "$rss" ] || continue
-	c1=$(cpu_secs "$p")
-	cpu=$(awk -v a="$(awk -v p="$p" '$1 == p { print $2 }' "$out/cpu0.txt")" -v b="$c1" 'BEGIN { printf "%.2f", (b - a) / 30 * 100 }')
-	echo "$p $(ps -o comm= -p "$p" | head -c 60) rss=${rss}KB cpu=${cpu}%" >>"$out/resources.txt"
-	total_rss=$((total_rss + rss))
-	total_cpu=$(awk -v a="$total_cpu" -v b="$cpu" 'BEGIN { print a + b }')
-done
-res idle INFO "$(echo "$pids" | wc -w | tr -d ' ') processes, $((total_rss / 1024)) MB RSS, ${total_cpu}% CPU over 30 s"
-
+measure_idle idle
 # Quitting.
 if [ "$ENGINE" != browser ]; then
 	quit_window
@@ -206,7 +208,12 @@ sleep 1
 
 # Second launch: the CLI is not installed again.
 before=$(shasum -a 256 "$CLI"; stat -c %Y "$CLI" 2>/dev/null || stat -f %m "$CLI")
+# With animations off (prefers-reduced-motion in WebKitGTK), to tell repainting from other work.
+if [ "$os" = Linux ] && [ "$ENGINE" != browser ]; then
+	mkdir -p "$HOME/.config/gtk-4.0" && printf '[Settings]\ngtk-enable-animations=0\n' >"$HOME/.config/gtk-4.0/settings.ini"
+fi
 if start_app run2; then
+	[ -e "$HOME/.config/gtk-4.0/settings.ini" ] && sleep 20 && measure_idle idle-no-animations
 	after=$(shasum -a 256 "$CLI"; stat -c %Y "$CLI" 2>/dev/null || stat -f %m "$CLI")
 	[ "$before" = "$after" ] && res restart PASS "CLI untouched on the next start ($("$CLI" -version))" || res restart INFO "CLI changed on the next start: $("$CLI" -version)"
 	kill -TERM $APPPID

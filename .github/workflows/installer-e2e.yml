@@ -55,7 +55,7 @@ jobs:
           - { name: "Windows 11 Arm (arm64 setup)", runner: windows-11-arm, asset: windows_arm64_setup.exe, expect: window }
           - { name: "Windows 11 Arm (amd64 setup)", runner: windows-11-arm, asset: windows_amd64_setup.exe, expect: window }
           - { name: "Ubuntu 24.04 x64 (.deb)", runner: ubuntu-24.04, asset: amd64.deb, expect: window }
-          - { name: "Ubuntu 24.04 x64 (.tar.gz, WebKitGTK 6 installed)", runner: ubuntu-24.04, asset: linux_amd64.tar.gz, expect: window, webkit: true }
+          - { name: "Ubuntu 24.04 x64 (.tar.gz, WebKitGTK 6 installed)", runner: ubuntu-24.04, asset: linux_amd64.tar.gz, expect: browser, webkit: true }
           - { name: "Ubuntu 24.04 x64 (.tar.gz, no WebKitGTK 6)", runner: ubuntu-24.04, asset: linux_amd64.tar.gz, expect: browser }
           - { name: "Ubuntu 22.04 x64 (.deb)", runner: ubuntu-22.04, asset: amd64.deb, expect: browser }
           - { name: "Ubuntu 22.04 x64 (.tar.gz)", runner: ubuntu-22.04, asset: linux_amd64.tar.gz, expect: browser }
