@@ -33,20 +33,12 @@ function NewHome {
 	$script:cli = "$h\Local\Programs\helios\helios.exe"
 	$script:data = "$h\Local\helios"
 }
-Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
-using System; using System.Drawing; using System.Runtime.InteropServices;
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
 public static class Win {
-	[DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
-	[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-	[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-	struct RECT { public int L, T, R, B; }
-	// Draws a window as it is, even under other windows (PW_RENDERFULLCONTENT).
-	public static Bitmap Capture(IntPtr h) {
-		RECT r; GetWindowRect(h, out r);
-		var bmp = new Bitmap(r.R - r.L, r.B - r.T);
-		using (var g = Graphics.FromImage(bmp)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); }
-		return bmp;
-	}
+	[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+	[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+	public struct RECT { public int L, T, R, B; }
 }
 '@
 function Shot($name) {
@@ -54,7 +46,16 @@ function Shot($name) {
 	# The window itself when there is one: the runner's screen may show something else on top.
 	$w = Get-Process neutron-webview2-host, msedge, chrome, firefox -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
 	if ($w) {
-		try { [Win]::Capture($w.MainWindowHandle).Save("$out\$name.png", [System.Drawing.Imaging.ImageFormat]::Png); return "screenshot $name.png (window)" } catch { "window capture failed: $_" }
+		try {
+			# Draws the window as it is, even under other windows (PW_RENDERFULLCONTENT).
+			$r = New-Object Win+RECT
+			$null = [Win]::GetWindowRect($w.MainWindowHandle, [ref]$r)
+			$bmp = [System.Drawing.Bitmap]::new($r.R - $r.L, $r.B - $r.T)
+			$g = [System.Drawing.Graphics]::FromImage($bmp)
+			$dc = $g.GetHdc(); $null = [Win]::PrintWindow($w.MainWindowHandle, $dc, 2); $g.ReleaseHdc($dc)
+			$bmp.Save("$out\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+			return "screenshot $name.png (window $($w.ProcessName))"
+		} catch { "window capture failed: $_" }
 	}
 	try {
 		$b = [System.Windows.Forms.SystemInformation]::VirtualScreen
