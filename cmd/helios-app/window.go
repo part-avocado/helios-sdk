@@ -103,6 +103,7 @@ func openWindow(url, origin string) (*window, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	tie(cmd.Process)
 	w := &window{engine: engine, done: make(chan struct{}), cmd: cmd, in: in}
 	r := bufio.NewReader(out)
 

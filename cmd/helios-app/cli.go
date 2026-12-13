@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -124,8 +125,9 @@ func install(from, target string) error {
 // dashboard is the CLI's `helios dashboard`, which reads this computer's
 // logs and adds up every number the page shows.
 type dashboard struct {
-	url string
-	cmd *exec.Cmd
+	url  string
+	cmd  *exec.Cmd
+	life io.WriteCloser // the dashboard stops when this closes, or the app exits
 }
 
 func startDashboard(cli string) (*dashboard, error) {
@@ -135,11 +137,16 @@ func startDashboard(cli string) (*dashboard, error) {
 	}
 	port := portOf(ln.Addr())
 	ln.Close()
-	cmd := command(cli, "dashboard", "-no-open", "-addr", "127.0.0.1:"+port)
+	cmd := tied(cli, "dashboard", "-no-open", "-addr", "127.0.0.1:"+port)
+	life, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	d := &dashboard{url: "http://localhost:" + port, cmd: cmd}
+	tie(cmd.Process)
+	d := &dashboard{url: "http://localhost:" + port, cmd: cmd, life: life}
 	c := &http.Client{Timeout: time.Second}
 	for range 100 {
 		if res, err := c.Get(d.url + "/strings.json"); err == nil {
@@ -153,10 +160,11 @@ func startDashboard(cli string) (*dashboard, error) {
 }
 
 func (d *dashboard) stop() {
-	if d.cmd.Process != nil {
+	d.life.Close() // on Unix, the shell around the dashboard then stops it
+	if runtime.GOOS == "windows" {
 		d.cmd.Process.Kill()
-		d.cmd.Wait()
 	}
+	d.cmd.Wait()
 }
 
 // runCLI runs the CLI with args and returns what it printed.
