@@ -46,7 +46,7 @@ windows)
 		dir="$work/$arch"
 		"$root/scripts/stage.sh" windows "$arch" "$dir" "$version"
 		cp "$root/packaging/icon.ico" "$dir/helios.ico"
-		makensis -V2 -DVERSION="$num" -DARCH="$arch" -DSRC="$dir" -DOUT="$out/helios-app_${num}_windows_${arch}_setup.exe" "$root/packaging/windows/helios.nsi"
+		makensis -V2 -DVERSION="${num%%-*}" -DARCH="$arch" -DSRC="$dir" -DOUT="$out/helios-app_${num}_windows_${arch}_setup.exe" "$root/packaging/windows/helios.nsi"
 	done
 	;;
 macos)
