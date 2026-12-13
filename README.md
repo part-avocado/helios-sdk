@@ -50,7 +50,7 @@ Any helios you run on a computer signed in to a helios site counts as your work 
 
 ## Release
 
-Set `HELIOS_VERSION` to the helios release to ship, then push a `v<version>` tag. The Release workflow builds every installer and publishes them with `checksums.txt`.
+Set `HELIOS_VERSION` to the helios release to ship, run the Installer E2E workflow (it installs and checks every installer on the systems it targets), then push a `v<version>` tag. The Release workflow builds every installer and publishes them with `checksums.txt`.
 
 ## License
 
