@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -125,7 +126,7 @@ func (a *app) page(w http.ResponseWriter, r *http.Request) {
 	html := string(b)
 	html = googleFonts.ReplaceAllString(html, "")
 	for _, e := range [][2]string{
-		{`<html lang="en">`, `<html lang="en" data-app>`},
+		{`<html lang="en">`, `<html lang="en" data-app="` + runtime.GOOS + `">`},
 		{`</head>`, "\t<link rel=\"stylesheet\" href=\"app.css\">\n</head>"},
 		{`dashboard.js"></script>`, `dashboard.js app.js"></script>`},
 		{`<button class="theme" type="button" data-theme-toggle`, infoButton + "\n\t" + `<button class="theme" type="button" data-theme-toggle`},
