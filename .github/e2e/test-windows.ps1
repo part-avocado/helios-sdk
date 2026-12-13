@@ -143,7 +143,10 @@ Res bundled-cli INFO "$want, core: $(if (Test-Path "$instDir\core\core.json") { 
 # First start: installs the CLI and opens the window (or the browser).
 if (StartApp run1) {
 	$got = if ($engine -eq 'browser') { 'browser' } else { 'window' }
-	if ($got -eq $Expect) { Res window PASS "engine: $engine" }
+	Start-Sleep 5
+	$shown = foreach ($pp in Get-Process neutron-webview2-host -ErrorAction SilentlyContinue) { [Win]::Windows([uint32]$pp.Id) | Where-Object { $_.Value -eq 'Helios' -and [Win]::IsWindowVisible($_.Key) } }
+	if ($got -eq 'window' -and -not $shown) { Res window FAIL "engine: $engine, but the Helios window is hidden" }
+	elseif ($got -eq $Expect) { Res window PASS "engine: $engine$(if ($shown) { ', window visible' })" }
 	else { Res window FAIL "engine: $engine, expected $Expect; log: $((Get-Content "$data\app\app.log" -ErrorAction SilentlyContinue | Select-String -Pattern 'no app window|error|core host' | Select-Object -First 3) -join ' ')" }
 } else { Res window FAIL "the app did not start; log: $(Get-Content "$data\app\app.log" -Raw -ErrorAction SilentlyContinue)" }
 $have = if (Test-Path $cli) { (& $cli -version) -replace '^helios ', '' } else { 'missing' }
