@@ -16,6 +16,43 @@ func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 }
 
+// tied is command: tie stops it with the app on Windows.
+func tied(name string, args ...string) *exec.Cmd { return command(name, args...) }
+
+// job holds the processes the app starts, and ends them when the app exits
+// for any reason, since Windows lets a killed process's children run on.
+var job = func() syscall.Handle {
+	h, _, _ := kernel32.NewProc("CreateJobObjectW").Call(0, 0)
+	// JOBOBJECT_EXTENDED_LIMIT_INFORMATION with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.
+	var info struct {
+		perProcessUserTimeLimit, perJobUserTimeLimit int64
+		limitFlags                                   uint32
+		minWorkingSet, maxWorkingSet                 uintptr
+		activeProcessLimit                           uint32
+		affinity                                     uintptr
+		priorityClass, schedulingClass               uint32
+		io                                           [6]uint64
+		processMemoryLimit, jobMemoryLimit           uintptr
+		peakProcessMemory, peakJobMemory             uintptr
+	}
+	info.limitFlags = 0x2000
+	kernel32.NewProc("SetInformationJobObject").Call(h, 9, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info))
+	return syscall.Handle(h)
+}()
+
+var kernel32 = syscall.NewLazyDLL("kernel32.dll")
+
+// tie ends p when the app ends.
+func tie(p *os.Process) {
+	const setQuotaAndTerminate = 0x0100 | 0x0001
+	h, err := syscall.OpenProcess(setQuotaAndTerminate, false, uint32(p.Pid))
+	if err != nil {
+		return
+	}
+	defer syscall.CloseHandle(h)
+	kernel32.NewProc("AssignProcessToJobObject").Call(uintptr(job), uintptr(h))
+}
+
 func openBrowser(url string) {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Installs the AppArmor profile the window needs on Ubuntu 24.04 and later
+# (/usr/share/helios-app/apparmor). Older AppArmor has no user namespace
+# rule, and doesn't need one.
+set -e
+if [ "$1" = configure ] && [ -e /etc/apparmor.d/abi/4.0 ]; then
+	cp /usr/share/helios-app/apparmor /etc/apparmor.d/helios-app
+	if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
+		apparmor_parser -r -T -W /etc/apparmor.d/helios-app || true
+	fi
+fi

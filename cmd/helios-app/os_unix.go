@@ -13,6 +13,16 @@ import (
 
 func hideWindow(*exec.Cmd) {}
 
+// tied makes a command that stops when the app does, even when the app is
+// killed: a shell runs it and stops it once its input reaches its end,
+// which happens when the app closes the pipe or exits.
+func tied(name string, args ...string) *exec.Cmd {
+	return exec.Command("/bin/sh", append([]string{"-c", `"$0" "$@" & read x; kill $!`, name}, args...)...)
+}
+
+// tie is for Windows; on Unix, tied and the core host's end of input do its job.
+func tie(*os.Process) {}
+
 func openBrowser(url string) {
 	name := "xdg-open"
 	if runtime.GOOS == "darwin" {
