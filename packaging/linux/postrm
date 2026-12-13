@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+	if [ -e /etc/apparmor.d/helios-app ]; then
+		if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
+			apparmor_parser -R /etc/apparmor.d/helios-app || true
+		fi
+		rm -f /etc/apparmor.d/helios-app
+	fi
+fi

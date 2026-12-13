@@ -31,6 +31,9 @@ linux)
 		cp -R "$dir" "$deb/usr/lib/helios-app"
 		ln -s ../lib/helios-app/helios-app "$deb/usr/bin/helios-app"
 		cp "$root/packaging/linux/helios.desktop" "$deb/usr/share/applications/"
+		mkdir -p "$deb/usr/share/helios-app"
+		cp "$root/packaging/linux/apparmor" "$deb/usr/share/helios-app/apparmor"
+		cp "$root/packaging/linux/postinst" "$root/packaging/linux/postrm" "$deb/DEBIAN/"
 		magick "$root/packaging/icon.png" -resize 512x512 "$deb/usr/share/icons/hicolor/512x512/apps/helios.png" 2>/dev/null ||
 			cp "$root/packaging/icon.png" "$deb/usr/share/icons/hicolor/512x512/apps/helios.png"
 		size=$(du -sk "$deb/usr" | cut -f1)

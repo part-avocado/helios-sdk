@@ -1,0 +1,12 @@
+# The Helios window's web view (WebKitGTK 6) runs its pages in a bubblewrap
+# sandbox, which needs an unprivileged user namespace. Ubuntu 24.04 and later
+# allow those only to programs that a profile like this one names; without
+# it the window can't open and Helios uses the browser instead.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile helios-app /usr/lib/helios-app/core/neutron-webkitgtk-host flags=(unconfined) {
+  userns,
+
+  include if exists <local/helios-app>
+}
