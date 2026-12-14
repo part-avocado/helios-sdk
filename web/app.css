@@ -20,6 +20,9 @@ html[data-app] .dash-title h1 { margin-top: 0; }
 .app-now .now-ago { margin-left: auto; font: 12px var(--mono); color: var(--faint); white-space: nowrap; }
 .app-now.working { border-color: var(--good-line); background: var(--good-soft); color: var(--text); }
 .app-now.working .dot { background: var(--good); animation: pulse 2s infinite; }
+/* The first prompt, in place of "Nothing on this computer yet". */
+#no-data.done { display: flex; align-items: center; gap: 10px; border-color: var(--good); color: var(--text); }
+#no-data .tick { flex: none; color: var(--good); font-weight: 700; line-height: 1; }
 /* A number that just changed glows for a moment. */
 .stat .value.bump { animation: bump 1.2s var(--ease); }
 @keyframes bump { 0% { color: var(--accent); transform: translateY(-2px); } 100% { color: inherit; transform: none; } }

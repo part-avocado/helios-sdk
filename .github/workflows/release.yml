@@ -42,6 +42,9 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # Each installer goes out under a name without its version too, so the
+      # helios site links to releases/latest/download/helios-app_macos.dmg.
+      - run: (cd dist && for f in helios-app_*; do cp "$f" "$(echo "$f" | sed 's/^helios-app_[^_]*_/helios-app_/')"; done)
       - run: (cd dist && sha256sum * >checksums.txt)
       # The release notes are this version's section of CHANGELOG.md, or GitHub's own when it has none.
       - run: |

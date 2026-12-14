@@ -21,6 +21,21 @@ function showNow() {
 }
 setInterval(showNow, 15000)
 
+// The first prompt on a computer with nothing counted yet takes the place of
+// dashboard.js's "Nothing on this computer yet", which it puts back on each
+// load until the time adds up.
+const appOpened = Date.now()
+let firstPrompt = ''
+function showFirstPrompt() {
+	const bar = $('no-data')
+	if (!firstPrompt || (typeof data !== 'undefined' && data?.has_data)) return
+	const html = `<span class="tick" aria-hidden="true">✓</span><span>${firstPrompt}</span>`
+	if (bar.innerHTML !== html) bar.innerHTML = html
+	bar.classList.add('done')
+	if (bar.hidden) bar.hidden = false
+}
+new MutationObserver(showFirstPrompt).observe($('no-data'), { childList: true, attributes: true, attributeFilter: ['hidden'] })
+
 // Each hook event arrives here within two seconds. The numbers are read
 // again a moment later, once a few events have gathered.
 let reread = 0
@@ -33,6 +48,11 @@ function follow() {
 			return
 		}
 		showNow()
+		if (!firstPrompt && lastEvent.at > appOpened - WORKING_FOR) {
+			const tool = esc(NAMES[lastEvent.tool] || lastEvent.tool || 'An agent')
+			firstPrompt = lastEvent.project ? `Tracking <b>${esc(lastEvent.project)}</b> · ${tool}` : `Tracking ${tool}`
+			showFirstPrompt()
+		}
 		clearTimeout(reread)
 		reread = setTimeout(() => load(), 3000)
 	}
@@ -70,7 +90,7 @@ async function setup(button, msg) {
 		const res = await fetch('/app/setup', { method: 'POST', headers: APP })
 		const body = await res.json()
 		if (!body.ok) throw new Error(body.output.trim().split('\n').pop() || 'Setup failed')
-		say(msg, 'Tracking is on. Your next prompt shows up here.' + (body.path ? ` The helios command works in new terminals.` : ''), true)
+		say(msg, 'Tracking on · send a prompt to see it here', true)
 		return true
 	} catch (e) {
 		say(msg, e.message, false)
