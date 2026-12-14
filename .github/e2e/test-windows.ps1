@@ -101,8 +101,9 @@ function StartApp($log) {
 function Tree($id) {
 	$all = Get-CimInstance Win32_Process
 	$ids = @($id); $i = 0
-	while ($i -lt $ids.Count) { $ids += @($all | Where-Object { $_.ParentProcessId -eq $ids[$i] -and $_.ProcessId -ne $ids[$i] } | ForEach-Object ProcessId); $i++ }
-	$ids | Select-Object -Unique
+	# Each process once: a dead parent's PID can be reused by one of its own descendants.
+	while ($i -lt $ids.Count) { $ids += @($all | Where-Object { $_.ParentProcessId -eq $ids[$i] -and $_.ProcessId -notin $ids } | ForEach-Object ProcessId); $i++ }
+	$ids
 }
 function Leftovers {
 	Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'helios-app.exe', 'neutron-webview2-host.exe' -or ($_.Name -eq 'helios.exe' -and $_.CommandLine -match 'dashboard') } | ForEach-Object { "$($_.Name) $($_.ProcessId)" }
