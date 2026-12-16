@@ -227,6 +227,7 @@ func (a *app) repair(again bool) []check {
 			checks[i].Fixed = c.Level == "ok" && was[c.Name]
 		}
 	}
+	checks = append(checks, a.updateCheck()...)
 	a.mu.Lock()
 	a.checked = checks
 	a.mu.Unlock()
@@ -297,6 +298,10 @@ func (a *app) run(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	if body.Action == "app-update" {
+		writeJSON(w, a.installUpdate())
+		return
+	}
 	args, ok := argsFor(body.Action)
 	var file string
 	switch {
@@ -316,6 +321,15 @@ func (a *app) run(w http.ResponseWriter, r *http.Request) {
 		// What it installed comes first; the setup it runs after, below.
 		text, _, _ = strings.Cut(strings.TrimSpace(out), "\n")
 		text = strings.TrimSuffix(text, " ("+a.cli+")")
+	}
+	if args[0] == "update" && len(args) == 1 {
+		// Update updates the app too.
+		if r, uerr := a.updates.check(true); uerr != nil {
+			log.Printf("app update: %v", uerr)
+			text += " · App update failed"
+		} else if r != nil {
+			text += " · App " + r.tag + " ready"
+		}
 	}
 	res := map[string]any{"ok": err == nil, "output": strings.TrimSpace(out), "text": text}
 	if file != "" && err == nil {

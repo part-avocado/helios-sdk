@@ -56,6 +56,17 @@ func main() {
 	}
 	origin := "http://localhost:" + portOf(ln.Addr())
 
+	// An update that is ready goes in now, before anything opens, unless
+	// it waits for the person.
+	updates := newUpdater(appDir)
+	if r := updates.ready(); r != nil && !updates.needsYou(r) && autoUpdateOn() {
+		if err := updates.apply(r, true); err != nil {
+			log.Printf("app update %s: %v", r.tag, err)
+		} else {
+			return // Windows' setup starts the new app; elsewhere apply doesn't return
+		}
+	}
+
 	cli, err := ensureCLI()
 	if err != nil {
 		fail(err)
@@ -65,14 +76,14 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	defer dash.stop()
 
-	a := &app{cli: cli, dash: dash, appDir: appDir, focus: make(chan struct{}, 1)}
+	a := &app{cli: cli, dash: dash, appDir: appDir, updates: updates, focus: make(chan struct{}, 1), restart: make(chan struct{}, 1)}
 	go a.watchJournal()
 	go func() {
 		// Once the window is up, so an old laptop draws it first.
 		time.Sleep(5 * time.Second)
 		a.repair(false)
+		a.keepUpdated()
 	}()
 	go http.Serve(ln, a.handler())
 
@@ -88,11 +99,16 @@ func main() {
 					w.focus()
 				}
 			}()
+			restart := false
 			select {
 			case <-w.done:
 			case <-quit:
 				w.close()
+			case <-a.restart:
+				w.close()
+				restart = true
 			}
+			a.finish(restart)
 			return
 		}
 		log.Printf("no app window (%v); opening the browser", err)
@@ -105,10 +121,14 @@ func main() {
 		}
 	}()
 	// In the browser, the app runs until its page has been closed for a while.
+	restart := false
 	select {
 	case <-a.idle():
 	case <-quit:
+	case <-a.restart:
+		restart = true
 	}
+	a.finish(restart)
 }
 
 // focusRunning asks an app already running on appPort to show itself, and

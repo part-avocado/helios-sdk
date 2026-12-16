@@ -41,6 +41,8 @@ Neutron 0.1.0 releases cores for Windows x64 (Arm runs it too), macOS on Apple s
 
 When the app's bundled CLI is a newer release than the one installed, the app installs it on start. It never replaces a newer one, so `helios update` keeps working.
 
+The app updates itself too. Once a day, while auto-update is on (the same setting as the CLI's), it looks for a newer helios-sdk release, downloads this computer's installer, and keeps it only if it matches the release's `checksums.txt`. On macOS and the Linux `.tar.gz`, it also runs the new app to check it starts. The update goes in when you quit the app, or at its next start, or right away with **Restart to update** in Settings, Updates. On Windows, the setup runs silently. Two updates wait for a click, because the OS asks: the `.deb`, which needs your password, and a Helios.app in a folder you can't change, which opens the new `.dmg` for you to drag in. **Update** in Settings updates both the CLI and the app.
+
 ## Develop
 
 ```sh

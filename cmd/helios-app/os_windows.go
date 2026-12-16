@@ -147,3 +147,20 @@ func expand(s string) string {
 		buf = make([]uint16, n)
 	}
 }
+
+// relaunchApp starts the app at exe again.
+func relaunchApp(exe string) error { return exec.Command(exe).Start() }
+
+// startSetup runs an update's setup with no window: it closes the app,
+// installs over dir, and with relaunch, starts the new app. The setup
+// wants /D last and unquoted, even with spaces in it, so the command line
+// is written by hand.
+func startSetup(setup, dir string, relaunch bool) error {
+	cmd := exec.Command(setup)
+	line := `"` + setup + `" /S`
+	if relaunch {
+		line += " /relaunch"
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: line + " /D=" + dir}
+	return cmd.Start()
+}

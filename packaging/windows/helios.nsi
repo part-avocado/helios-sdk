@@ -4,6 +4,7 @@ Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 
 Name "Helios"
 OutFile "${OUT}"
@@ -29,6 +30,7 @@ VIAddVersionKey "LegalCopyright" "MIT; see NOTICE.txt"
 Section
 	; A running Helios holds its files open; ask it to close first.
 	nsExec::Exec 'taskkill /IM helios-app.exe /F'
+	Sleep 1000 ; its window and dashboard end with it
 	SetOutPath "$INSTDIR"
 	File /r "${SRC}\*.*"
 	WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -40,6 +42,13 @@ Section
 	WriteRegStr HKCU "${UNINST}" "UninstallString" '"$INSTDIR\uninstall.exe"'
 	WriteRegDWORD HKCU "${UNINST}" "NoModify" 1
 	WriteRegDWORD HKCU "${UNINST}" "NoRepair" 1
+	; The app updates itself with `setup.exe /S /relaunch /D=<its folder>`
+	; (cmd/helios-app/update.go), and opens again after.
+	${GetParameters} $0
+	ClearErrors
+	${GetOptions} $0 "/relaunch" $1
+	IfErrors +2
+	Exec '"$INSTDIR\helios-app.exe"'
 SectionEnd
 
 ; Removes the app. The helios command it installed, its hooks, and your

@@ -3,12 +3,14 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 )
 
 func hideWindow(*exec.Cmd) {}
@@ -102,3 +104,12 @@ func addToPath(dir string) string {
 	f.WriteString("\n# Added by the helios installer\n" + line + "\n")
 	return profile
 }
+
+// relaunchApp turns this process into the app at exe, with the same
+// arguments, so it keeps its place in the Dock or the taskbar.
+func relaunchApp(exe string) error {
+	return syscall.Exec(exe, append([]string{exe}, os.Args[1:]...), os.Environ())
+}
+
+// startSetup is for Windows.
+func startSetup(string, string, bool) error { return errors.New("no setup here") }

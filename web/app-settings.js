@@ -69,7 +69,11 @@ async function load() {
 	$('auto-sync').checked = info.auto_sync
 	$('auto-update').checked = info.auto_update
 	$('cli-version').textContent = info.cli_version
-	$('app-version').textContent = info.version
+	const up = info.app_update || {}
+	$('app-version').textContent = up.ready ? `${info.version} → ${up.ready}` : info.version
+	$('app-update').hidden = !up.ready
+	$('app-update').textContent = up.needs_you ? 'Install update' : 'Restart to update'
+	if (up.updated_from && $('update-msg').hidden) say($('update-msg'), `Updated from ${up.updated_from} to ${info.version}`, true)
 	const rows = [['App', info.version], ['helios', `${info.cli_version} · ${info.cli}`], ['Window', info.engine === 'browser' ? 'Your browser' : `Neutron ${info.engine} core`]]
 	$('about-facts').innerHTML = rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')
 }
@@ -122,6 +126,11 @@ async function toggle(box, name) {
 		say(box.closest('.pane').querySelector('.msg'), r.text || 'Failed', false)
 	}
 }
+// Puts the app's update in: restarts into it, or asks the OS when it must.
+$('app-update').addEventListener('click', async (e) => {
+	const r = await during(e.currentTarget, () => run('app-update'))
+	say($('update-msg'), r.text || (r.ok ? 'Restarting…' : 'Failed'), r.ok)
+})
 $('auto-sync').addEventListener('change', (e) => toggle(e.currentTarget, 'auto-sync'))
 $('auto-update').addEventListener('change', (e) => toggle(e.currentTarget, 'auto-update'))
 

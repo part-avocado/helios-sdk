@@ -28,7 +28,9 @@ type app struct {
 	dash        *dashboard
 	window      *window
 	engine      string // what draws the window, for the About line
+	updates     *updater
 	focus       chan struct{}
+	restart     chan struct{} // quits, and starts the app again
 
 	mu      sync.Mutex
 	clients map[chan []byte]bool
@@ -202,6 +204,7 @@ func (a *app) info(w http.ResponseWriter, r *http.Request) {
 	info["cli_version"] = cliV
 	info["engine"] = engine
 	info["tracking"] = a.tracking()
+	info["app_update"] = a.updateInfo()
 	writeJSON(w, info)
 }
 
