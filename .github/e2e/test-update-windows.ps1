@@ -26,6 +26,8 @@ function WaitFor($seconds, $test) {
 	for ($i = 0; $i -lt $seconds; $i++) { $i_ = Info; if ($i_ -and (& $test $i_)) { return $true }; Start-Sleep 1 }
 	$false
 }
+# The app is a window program, so PowerShell doesn't wait for what it prints.
+function AppVersion { $f = New-TemporaryFile; Start-Process $app -ArgumentList '-version' -Wait -NoNewWindow -RedirectStandardOutput $f; (Get-Content $f -Raw).Trim(); Remove-Item $f }
 function Brief { $i_ = Info; if ($i_) { "version $($i_.version), update $($i_.app_update | ConvertTo-Json -Compress)" } else { 'no answer' } }
 
 $old = (Get-ChildItem "$Releases\v0.0.1\*_$Asset").FullName
@@ -40,7 +42,7 @@ New-Item -ItemType Directory -Force "$h\Local", "$h\Roaming" | Out-Null
 $env:USERPROFILE = $h; $env:HOME = $h; $env:LOCALAPPDATA = "$h\Local"; $env:APPDATA = "$h\Roaming"
 $env:HELIOS_APP_RELEASES = 'http://127.0.0.1:8765'
 $data = "$h\Local\helios"
-$v = & $app -version
+$v = AppVersion
 if ($p.ExitCode -eq 0 -and $v -eq 'helios-app v0.0.1') { Res install PASS $v } else { Res install FAIL "exit $($p.ExitCode), installed: '$v'" }
 
 $proc = Start-Process $app -PassThru
@@ -54,7 +56,7 @@ $t = [Diagnostics.Stopwatch]::StartNew()
 if (WaitFor 180 { param($i) $i.version -eq 'v0.0.2' }) { Res restart PASS "the app opened again as v0.0.2 in $([int]$t.Elapsed.TotalSeconds) s, updated from $((Info).app_update.updated_from), engine $((Info).engine)" }
 else { Res restart FAIL "($(Brief)); click: $($click | ConvertTo-Json -Compress); log: $(Get-Content "$data\app\app.log" -Raw -ErrorAction SilentlyContinue)" }
 $reg = (Get-ItemProperty $uninst -ErrorAction SilentlyContinue).DisplayVersion
-$v = & $app -version
+$v = AppVersion
 if ($v -eq 'helios-app v0.0.2' -and $reg -eq '0.0.2') { Res installed PASS "$app is v0.0.2, uninstall entry $reg" } else { Res installed FAIL "$app is '$v', uninstall entry $reg" }
 if ($proc.HasExited) { Res old-exited PASS 'the old app closed' } else { Res old-exited FAIL 'the old app is still running' }
 

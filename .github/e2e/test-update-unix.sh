@@ -39,7 +39,9 @@ server=$!
 
 case "$asset" in
 *.deb)
-	sudo apt-get install -y "$old" >"$out/update-install.log" 2>&1
+	# No window is needed here, so without the web view it recommends.
+	sudo apt-get update -qq >"$out/update-install.log" 2>&1
+	sudo apt-get install -y --no-install-recommends "$old" >>"$out/update-install.log" 2>&1
 	APP=/usr/bin/helios-app
 	# What the system's password prompt does when the person allows it.
 	sudo apt-get install -y -qq pkexec polkitd >>"$out/update-install.log" 2>&1
