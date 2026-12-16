@@ -34,6 +34,10 @@ type app struct {
 	clients map[chan []byte]bool
 	last    []byte    // the latest live event, for a page that connects later
 	empty   time.Time // since when no page has been connected
+	signIn  *login    // the latest `helios login`, while it runs and after
+	checked []check   // what the latest repair found and fixed
+
+	fixing sync.Mutex // one repair at a time
 }
 
 // The site's stylesheet loads its fonts from Google. The app serves its own
@@ -65,8 +69,8 @@ func (a *app) handler() http.Handler {
 			http.Redirect(w, r, "/app.html", http.StatusFound)
 			return
 		}
-		if r.URL.Path == "/app.html" {
-			a.page(w, r)
+		if page, ok := pages[r.URL.Path]; ok {
+			a.page(w, page)
 			return
 		}
 		// The app's own pages, and everything else from the CLI's dashboard:
@@ -79,15 +83,13 @@ func (a *app) handler() http.Handler {
 		proxy.ServeHTTP(w, r)
 	})
 	mux.HandleFunc("GET /app/info", a.info)
-	mux.HandleFunc("GET /app/status", func(w http.ResponseWriter, r *http.Request) {
-		out, _ := runCLI(a.cli, "status")
-		writeJSON(w, map[string]any{"rows": statusRows(out)})
-	})
 	mux.HandleFunc("POST /app/setup", func(w http.ResponseWriter, r *http.Request) {
 		path := addToPath(cliDir())
 		out, err := runCLI(a.cli, "setup", "-yes")
 		if err == nil {
 			os.WriteFile(filepath.Join(a.appDir, "setup-done"), nil, 0o600)
+			a.choose("tracking-off", false)
+			go a.repair(true)
 		}
 		writeJSON(w, map[string]any{"ok": err == nil, "output": out, "path": path})
 	})
@@ -99,18 +101,25 @@ func (a *app) handler() http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /app/live", a.live)
+	a.actions(mux)
 	return localOnly(mux)
 }
 
-// infoButton opens the app's About and status, next to the theme switch.
-const infoButton = `<button class="theme" type="button" id="app-info" aria-label="About Helios" title="About Helios"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4M8 4.9v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`
+// pages are the CLI's pages the app shows, by their path in the app.
+var pages = map[string]string{
+	"/app.html":       "dashboard.html",
+	"/dashboard.html": "dashboard.html", // where the projects page's cards link
+	"/projects.html":  "projects.html",
+	"/settings.html":  "settings.html",
+}
 
-// page is the CLI's own dashboard.html with the app's parts added: its
-// styles and script, the line that shows what is happening now, the first
-// start's setup, and the About dialog. So the app shows the same dashboard
-// as `helios dashboard` and follows it as the CLI changes.
-func (a *app) page(w http.ResponseWriter, r *http.Request) {
-	res, err := http.Get(a.dash.url + "/dashboard.html")
+// page is one of the CLI's own pages with the app's parts added: its fonts
+// and styles, and on the dashboard, the line that shows what is happening
+// now and the first start's setup. Settings keeps the site's layout with
+// this computer's settings in it. So the app shows the same pages as
+// `helios dashboard` and follows them as the CLI changes.
+func (a *app) page(w http.ResponseWriter, name string) {
+	res, err := http.Get(a.dash.url + "/" + name)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -121,20 +130,31 @@ func (a *app) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the helios dashboard did not answer", http.StatusBadGateway)
 		return
 	}
-	head, _ := fs.ReadFile(web.FS, "app-head.html")
-	dialog, _ := fs.ReadFile(web.FS, "app-dialog.html")
 	html := string(b)
 	html = googleFonts.ReplaceAllString(html, "")
-	for _, e := range [][2]string{
+	edits := [][2]string{
 		{`<html lang="en">`, `<html lang="en" data-app="` + runtime.GOOS + `">`},
 		{`</head>`, "\t<link rel=\"stylesheet\" href=\"app.css\">\n</head>"},
-		{`dashboard.js"></script>`, `dashboard.js app.js"></script>`},
-		{`<button class="theme" type="button" data-theme-toggle`, infoButton + "\n\t" + `<button class="theme" type="button" data-theme-toggle`},
-		{`<div id="content">`, string(head) + "\n\t" + `<div id="content">`},
-		{`</body>`, string(dialog) + "</body>"},
-	} {
+	}
+	switch name {
+	case "dashboard.html":
+		head, _ := fs.ReadFile(web.FS, "app-head.html")
+		edits = append(edits,
+			[2]string{`dashboard.js"></script>`, `dashboard.js app.js"></script>`},
+			[2]string{`<div id="content">`, string(head) + "\n\t" + `<div id="content">`})
+	case "settings.html":
+		panes, _ := fs.ReadFile(web.FS, "app-settings.html")
+		i, j := strings.Index(html, `<div class="settings">`), strings.Index(html, "</main>")
+		if i < 0 || j < i {
+			log.Printf("app page: the CLI's settings.html has no settings to replace")
+		} else {
+			html = html[:i] + string(panes) + html[j:]
+		}
+		edits = append(edits, [2]string{`settings.js"></script>`, `app-settings.js"></script>`})
+	}
+	for _, e := range edits {
 		if !strings.Contains(html, e[0]) {
-			log.Printf("app page: the CLI's dashboard.html has no %q; that part of the app is missing", e[0])
+			log.Printf("app page: the CLI's %s has no %q; that part of the app is missing", name, e[0])
 		}
 		html = strings.Replace(html, e[0], e[1], 1)
 	}
@@ -147,8 +167,8 @@ var googleFonts = regexp.MustCompile(`(?m)^\s*<link[^>]*fonts\.(googleapis|gstat
 
 // localOnly refuses requests whose Host is not this computer, so a web page
 // that points its own name at 127.0.0.1 can't read your stats, and requests
-// that change something without the app's header, which a page from another
-// site can't send without asking first.
+// that change something without the app's header or a JSON body, which a
+// page from another site can't send without asking first.
 func localOnly(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)
@@ -159,7 +179,10 @@ func localOnly(h http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		if r.Method != "GET" && r.Method != "HEAD" && r.Header.Get("X-Helios-App") != "1" {
+		// The site's own scripts send JSON (the theme picker's POST /api/look),
+		// which another site can't send here either without asking first.
+		json := strings.HasPrefix(r.Header.Get("Content-Type"), "application/json")
+		if r.Method != "GET" && r.Method != "HEAD" && r.Header.Get("X-Helios-App") != "1" && !json {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -169,35 +192,17 @@ func localOnly(h http.Handler) http.Handler {
 
 func (a *app) info(w http.ResponseWriter, r *http.Request) {
 	cliV, _ := cliVersion(a.cli)
-	_, err := os.Stat(filepath.Join(a.appDir, "setup-done"))
-	journal, _ := filepath.Glob(filepath.Join(dataDir(), "events-*.jsonl"))
 	engine := a.engine
 	if a.window != nil {
 		engine = a.window.engine
 	}
-	writeJSON(w, map[string]any{
-		"version":     version,
-		"cli":         a.cli,
-		"cli_version": cliV,
-		"engine":      engine,
-		// Tracking is set up once setup ran here, or hooks have written anything.
-		"tracking": err == nil || len(journal) > 0,
-	})
-}
-
-// statusRows splits `helios status`, a two-column table, into its rows.
-func statusRows(out string) [][2]string {
-	var rows [][2]string
-	gap := regexp.MustCompile(`\s{2,}`)
-	for _, line := range strings.Split(out, "\n") {
-		parts := gap.Split(strings.TrimSpace(line), 2)
-		if len(parts) == 2 {
-			rows = append(rows, [2]string{parts[0], parts[1]})
-		} else if line = strings.TrimSpace(line); line != "" {
-			rows = append(rows, [2]string{"", line})
-		}
-	}
-	return rows
+	info := settings()
+	info["version"] = version
+	info["cli"] = a.cli
+	info["cli_version"] = cliV
+	info["engine"] = engine
+	info["tracking"] = a.tracking()
+	writeJSON(w, info)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

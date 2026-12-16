@@ -69,6 +69,11 @@ func main() {
 
 	a := &app{cli: cli, dash: dash, appDir: appDir, focus: make(chan struct{}, 1)}
 	go a.watchJournal()
+	go func() {
+		// Once the window is up, so an old laptop draws it first.
+		time.Sleep(5 * time.Second)
+		a.repair(false)
+	}()
 	go http.Serve(ln, a.handler())
 
 	quit := make(chan os.Signal, 1)

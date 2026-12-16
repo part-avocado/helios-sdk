@@ -1,0 +1,89 @@
+	<!-- The app's Settings: what `helios` does from a terminal, for this computer, in the site's Settings layout. -->
+	<div class="settings">
+		<nav class="side" aria-label="Settings">
+			<a href="#sync"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11M3.5 2.5V5H6M12.5 13.5V11H10"/></svg><span>Sync</span></a>
+			<a href="#checks"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg><span>Checks</span></a>
+			<a href="#updates"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v7.5M5 7.5l3 3 3-3M3 13h10"/></svg><span>Updates</span></a>
+			<a href="#data"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 10.5V3M5 6l3-3 3 3M3 10.5V13h10v-2.5"/></svg><span>Data</span></a>
+			<a href="#look"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11M8 2.5a5.5 5.5 0 0 1 0 11"/></svg><span data-i18n="settings.side.look">Theme</span></a>
+			<a href="#about"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.5v3.5M8 5.2v.1"/></svg><span>About</span></a>
+		</nav>
+
+		<section class="pane" id="sync" hidden>
+			<h2>Sync</h2>
+			<div id="site-off" hidden>
+				<form class="key-form" id="login-form">
+					<label class="field"><span>Site</span><input name="server" id="login-server" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://helios.example.org" required></label>
+					<button class="btn small primary">Connect</button>
+				</form>
+			</div>
+			<div id="login-wait" class="login-wait" hidden>
+				<p class="muted">Enter this code on the site</p>
+				<p class="login-code" id="login-code"></p>
+				<p class="waiting"><span class="dot live"></span><span>Waiting for approval…</span></p>
+				<p class="actions"><button class="btn small" type="button" id="login-open">Open the site</button><button class="btn small" type="button" id="login-cancel">Cancel</button></p>
+			</div>
+			<div id="site-on" hidden>
+				<dl class="facts">
+					<div><dt>Site</dt><dd id="site-url"></dd></div>
+					<div><dt>Last sync</dt><dd id="last-sync"></dd></div>
+				</dl>
+				<p class="actions"><button class="btn small primary" type="button" data-run="sync">Sync now</button><button class="btn small" type="button" id="sync-force">Resend all</button><button class="btn small" type="button" id="site-change">Change site</button></p>
+				<label class="check"><input type="checkbox" id="auto-sync"> <span>Auto-sync</span></label>
+				<h3>On the site</h3>
+				<p class="actions site-links"><button class="btn small" type="button" data-site="/dashboard">Dashboard</button><button class="btn small" type="button" data-site="/projects">Submit hours</button><button class="btn small" type="button" data-site="/settings#computers">Sources</button><button class="btn small" type="button" data-site="/settings#profile">Profile</button></p>
+			</div>
+			<p class="msg" id="sync-msg" role="status" hidden></p>
+		</section>
+
+		<section class="pane" id="checks" hidden>
+			<h2>Checks</h2>
+			<div class="list checks" id="check-list"><div class="item"><div class="grow"><span class="skeleton"></span></div></div></div>
+			<p class="actions"><button class="btn small" type="button" id="check-again">Check again</button><button class="btn small" type="button" id="check-ping">Test sync</button><button class="btn small" type="button" data-run="setup">Set up again</button><button class="btn small danger" type="button" id="remove-hooks">Stop tracking</button></p>
+			<p class="msg" id="check-msg" role="status" hidden></p>
+			<h3>Report a problem</h3>
+			<form id="report-form">
+				<label class="field wide"><span>What went wrong?</span><textarea id="report-text" rows="4" maxlength="4000" required></textarea></label>
+				<button class="btn small primary">Send</button>
+			</form>
+			<p class="msg" id="report-msg" role="status" hidden></p>
+		</section>
+
+		<section class="pane" id="updates" hidden>
+			<h2>Updates</h2>
+			<dl class="facts">
+				<div><dt>helios</dt><dd id="cli-version"></dd></div>
+				<div><dt>App</dt><dd id="app-version"></dd></div>
+			</dl>
+			<p class="actions"><button class="btn small primary" type="button" data-run="update">Update</button></p>
+			<label class="check"><input type="checkbox" id="auto-update"> <span>Auto-update</span></label>
+			<p class="msg" id="update-msg" role="status" hidden></p>
+		</section>
+
+		<section class="pane" id="data" hidden>
+			<h2>Data</h2>
+			<h3 class="first">Stats file</h3>
+			<p class="muted">A signed report to upload on the site, for a computer that can't sync.</p>
+			<p class="actions"><button class="btn small" type="button" data-run="export">Save stats file</button></p>
+			<p class="msg" id="export-msg" role="status" hidden></p>
+			<h3>Calibrate</h3>
+			<p class="muted">How the gaps between prompts and replies count.</p>
+			<p class="actions"><button class="btn small" type="button" data-run="calibrate">Show gaps</button></p>
+			<pre class="calibrate" id="calibrate" hidden></pre>
+		</section>
+
+		<section class="pane" id="look" hidden>
+			<h2 data-i18n="look.h2">Theme experiments</h2>
+			<div data-look-picker></div>
+		</section>
+
+		<section class="pane" id="about" hidden>
+			<h2>About</h2>
+			<dl class="facts" id="about-facts"></dl>
+			<p class="actions"><button class="btn small" type="button" id="open-browser">Open in browser</button></p>
+			<h3>Uninstall helios</h3>
+			<label class="check"><input type="checkbox" id="uninstall-data"> <span>Also delete this computer's records</span></label>
+			<p class="actions"><button class="btn small danger" type="button" id="uninstall">Uninstall</button></p>
+			<p class="msg" id="uninstall-msg" role="status" hidden></p>
+		</section>
+	</div>

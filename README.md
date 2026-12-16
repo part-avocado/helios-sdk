@@ -20,7 +20,11 @@ On first start, choose **Start tracking**. The app:
 
 From then on, time counts whether the app is open or not. Open it to see today, your streak, a timeline of the day by tool, a year of days, and your projects. A line at the top lights up while an agent works, and the numbers update a few seconds after each prompt.
 
-Everything is read from logs on this computer. Nothing leaves it unless you connect a helios site with `helios login`.
+At each start and after each update, the app runs `helios doctor` and fixes what it safely can by itself: missing or outdated hooks and plugins, the PATH, a stale helios, auto-sync or auto-update turned off, and a failed sync. It never undoes what you chose in the app, such as **Stop tracking** or turning auto-sync off. What needs you, such as connecting a site, shows as one line on the dashboard.
+
+**Settings** does what the `helios` command does, with no terminal: connect a site (`helios login`), sync and resend all (`sync -force`), auto-sync and auto-update, checks (`doctor`, `ping`), set up again or stop tracking, report a problem, update, save a stats file (`export`), calibrate, theme, and uninstall.
+
+Everything is read from logs on this computer. Nothing leaves it unless you connect a helios site.
 
 > [!NOTE]
 > The installers are not signed yet. Windows may show a SmartScreen warning (choose **More info**, then **Run anyway**). On macOS, open Helios once, then allow it under System Settings, Privacy & Security.
@@ -30,7 +34,7 @@ Everything is read from logs on this computer. Nothing leaves it unless you conn
 The app is a small Go program (about 8 MB) with three parts:
 
 - **Data.** It runs the CLI's `helios dashboard` on a free port of `localhost`, so every number comes from the same code as the CLI and the website.
-- **Page.** It serves the CLI's dashboard page with the app's own parts added: the live line, first-run setup, and an About dialog (`web/`). The site's fonts are bundled, so opening the app contacts no one.
+- **Page.** It serves the CLI's dashboard, projects, and settings pages with the app's own parts added: the live line, first-run setup, and Settings for this computer (`web/`). Settings runs the installed CLI for each action (`cmd/helios-app/actions.go`). The site's fonts are bundled, so opening the app contacts no one.
 - **Window.** It speaks the [Neutron](https://neutronfoundation.org) core protocol to a Neutron *system core*: a small host program around the web view your OS already has (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). No browser engine is bundled, so installers are 5 to 6 MB. Without a core, it opens the same page in your default browser and quits once that tab has been closed for two minutes.
 
 Neutron 0.1.0 releases cores for Windows x64 (Arm runs it too), macOS on Apple silicon, and Linux x64 with WebKitGTK 6 and GLib 2.76 or later (Ubuntu 24.04 and newer). Elsewhere, such as 32-bit Windows, Intel Macs, and older Linux, the app uses the browser. On Ubuntu 24.04 and later, WebKitGTK's sandbox needs the AppArmor profile that the `.deb` installs; run from the `.tar.gz` there, the app uses the browser. Windows 10 needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes; without it the app uses the browser too.

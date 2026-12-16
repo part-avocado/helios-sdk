@@ -1,7 +1,7 @@
 // The desktop app's part of the dashboard. dashboard.js (from the helios CLI)
 // draws the numbers; this adds what a window on your own computer can do:
-// show each prompt as it happens, read the numbers again right after, set up
-// tracking on the first start, and say what the app and the CLI are.
+// show each prompt as it happens, read the numbers again right after, and set
+// up tracking on the first start. Settings (app-settings.js) has the rest.
 // Runs after dashboard.js, so load() is its.
 const APP = { 'X-Helios-App': '1' }
 const NAMES = { 'claude-code': 'Claude Code', cursor: 'Cursor', codex: 'Codex', amp: 'Amp', copilot: 'GitHub Copilot', opencode: 'OpenCode', antigravity: 'Antigravity', fx: 'fx', 'pi-durable': 'Pi Durable' }
@@ -110,28 +110,13 @@ $('welcome-later').addEventListener('click', () => {
 	$('app-welcome').hidden = true
 })
 
-let info = null
-async function about() {
-	info = await (await fetch('/app/info', { cache: 'no-store' })).json()
-	const rows = [['App', info.version], ['helios CLI', `${info.cli_version} · ${info.cli}`], ['Window', info.engine === 'browser' ? 'Your browser' : `Neutron ${info.engine} core`]]
-	$('app-about').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')
-	return info
-}
-
-async function openDialog() {
-	$('app-dialog').showModal()
-	about()
-	$('app-status').innerHTML = '<div class="item muted">Checking…</div>'
-	const { rows } = await (await fetch('/app/status', { cache: 'no-store' })).json()
-	$('app-status').innerHTML = rows.map(([k, v]) => `<div class="item"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('') || '<div class="item muted">Nothing to report.</div>'
-}
-$('app-info').addEventListener('click', openDialog)
-$('app-resetup').addEventListener('click', async () => {
-	if (await setup($('app-resetup'), $('app-msg'))) openDialog()
-})
-$('app-browser').addEventListener('click', () => window.open(location.href, '_blank'))
-
-about().then((i) => {
+fetch('/app/info', { cache: 'no-store' }).then((r) => r.json()).then(async (i) => {
 	$('app-welcome').hidden = i.tracking || !!sessionStorage.getItem('helios-welcome-later')
+	if (!i.tracking) return
+	// The app fixes what it can at launch; this names what is left for the person.
+	const { checks } = await (await fetch('/app/checks', { cache: 'no-store' })).json()
+	const left = checks.filter((c) => c.level === 'fix')
+	$('app-fix-text').textContent = left.length === 1 ? `${left[0].name}: ${left[0].detail.split(': ')[0]}` : `${left.length} problems need you`
+	$('app-fix').hidden = !left.length
 })
 follow()
