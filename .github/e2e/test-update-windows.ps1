@@ -35,6 +35,8 @@ $sums = @(Get-ChildItem "$Releases\v0.0.2" -File | ForEach-Object { "$((Get-File
 Set-Content "$Releases\v0.0.2\checksums.txt" $sums
 $server = Start-Process python -ArgumentList '-I', "$PSScriptRoot\release-server.py", $Releases, 'v0.0.2', '8765' -PassThru -WindowStyle Hidden -RedirectStandardError "$out\update-server.log"
 
+# The app looks once, then waits a day after a failed look, so the server answers first.
+for ($i = 0; $i -lt 60; $i++) { try { $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:8765/download/v0.0.2/checksums.txt'; break } catch { Start-Sleep 1 } }
 # Install v0.0.1 (before the throwaway profile, which would move the install folder).
 $p = Start-Process $old -ArgumentList '/S' -Wait -PassThru
 $h = Join-Path $env:RUNNER_TEMP ('uhome-' + [guid]::NewGuid().ToString('N').Substring(0, 8))

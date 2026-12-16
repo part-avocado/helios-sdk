@@ -36,6 +36,9 @@ old=$(ls "$rel"/v0.0.1/*_"$asset")
 (cd "$rel/v0.0.2" && { sha256sum * 2>/dev/null || shasum -a 256 *; } >checksums.txt)
 python3 -I "$here/release-server.py" "$rel" v0.0.2 8765 >"$out/update-server.log" 2>&1 &
 server=$!
+# The app looks once, then waits a day after a failed look, so the server answers first.
+for _ in $(seq 60); do curl -fsS -o /dev/null --max-time 2 \
+	"$HELIOS_APP_RELEASES/download/v0.0.2/checksums.txt" && break; sleep 1; done
 
 case "$asset" in
 *.deb)
