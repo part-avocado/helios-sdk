@@ -14,7 +14,7 @@ import (
 
 // TestMain lets the test binary stand in for a Neutron core host, as
 // docs/protocol.md in neutron-core describes one: it says hello, opens a
-// window on window.create, closes it at once as a person would, and exits
+// window on window.create, reports a page that left the app loading in it, closes it at once as a person would, and exits
 // on app.quit. It writes each request it gets to HELIOS_FAKE_HOST_LOG.
 func TestMain(m *testing.M) {
 	if log := os.Getenv("HELIOS_FAKE_HOST_LOG"); log != "" {
@@ -46,6 +46,7 @@ func fakeHost(log string) {
 		switch m.Method {
 		case "window.create":
 			send(map[string]any{"id": m.ID, "result": map[string]any{"windowId": 7}})
+			send(map[string]any{"event": "webview.loaded", "params": map[string]any{"windowId": 7, "url": "https://github.com/part-avocado/helios"}})
 			send(map[string]any{"event": "window.closed", "params": map[string]any{"windowId": 7}})
 		case "app.quit":
 			send(map[string]any{"id": m.ID, "result": map[string]any{}})
@@ -77,7 +78,12 @@ func TestWindowSpeaksCoreProtocol(t *testing.T) {
 	t.Setenv("HELIOS_FAKE_HOST_LOG", log)
 	t.Setenv("HELIOS_DATA_DIR", t.TempDir())
 
-	w, err := openWindow("http://localhost:7879/app.html", "http://localhost:7879")
+	w, err := openWindow("http://localhost:7879/app.html", "http://localhost:7879", func(loaded string) string {
+		if loaded == "https://github.com/part-avocado/helios" {
+			return "http://localhost:7879/app.html"
+		}
+		return ""
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +105,9 @@ func TestWindowSpeaksCoreProtocol(t *testing.T) {
 	}
 	if !strings.HasPrefix(lines[1], `window.create {"height":800,"title":"Helios","url":"http://localhost:7879/app.html","width":1180}`) {
 		t.Errorf("first request = %s", lines[1])
+	}
+	if !strings.Contains(string(b), `webview.navigate {"url":"http://localhost:7879/app.html","windowId":7}`) {
+		t.Errorf("a page that left was not sent back:\n%s", b)
 	}
 	if !strings.HasPrefix(lines[len(lines)-1], "app.quit") {
 		t.Errorf("last request = %s, want app.quit", lines[len(lines)-1])

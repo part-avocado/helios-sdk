@@ -25,6 +25,7 @@ import (
 
 type app struct {
 	cli, appDir string
+	port        string // where the app serves its pages
 	dash        *dashboard
 	window      *window
 	engine      string // what draws the window, for the About line
@@ -116,8 +117,9 @@ var pages = map[string]string{
 }
 
 // page is one of the CLI's own pages with the app's parts added: its fonts
-// and styles, and on the dashboard, the line that shows what is happening
-// now and the first start's setup. Settings keeps the site's layout with
+// and styles, links out that open in the browser (app-links.js), and on
+// the dashboard, the line that shows what is happening now and the first
+// start's setup. Settings keeps the site's layout with
 // this computer's settings in it. So the app shows the same pages as
 // `helios dashboard` and follows them as the CLI changes.
 func (a *app) page(w http.ResponseWriter, name string) {
@@ -136,7 +138,7 @@ func (a *app) page(w http.ResponseWriter, name string) {
 	html = googleFonts.ReplaceAllString(html, "")
 	edits := [][2]string{
 		{`<html lang="en">`, `<html lang="en" data-app="` + runtime.GOOS + `">`},
-		{`</head>`, "\t<link rel=\"stylesheet\" href=\"app.css\">\n</head>"},
+		{`</head>`, "\t<link rel=\"stylesheet\" href=\"app.css\">\n\t<script src=\"app-links.js\"></script>\n</head>"},
 	}
 	switch name {
 	case "dashboard.html":

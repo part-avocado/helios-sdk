@@ -62,7 +62,8 @@ func tie(p *os.Process) {
 	kernel32.NewProc("AssignProcessToJobObject").Call(uintptr(job), uintptr(h))
 }
 
-func openBrowser(url string) {
+// openBrowser is a variable so tests can see what would open.
+var openBrowser = func(url string) {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }
 

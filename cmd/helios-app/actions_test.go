@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -42,5 +44,39 @@ func TestSummary(t *testing.T) {
 		if got := summary(out); got != want {
 			t.Errorf("summary(%q) = %q, want %q", out, got, want)
 		}
+	}
+}
+
+// Links out of the app open in the browser, and the window goes back to the
+// last of the app's own pages, so it can't be left on a page with no way home.
+func TestWindowStaysHome(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HELIOS_DATA_DIR", dir)
+	os.WriteFile(filepath.Join(dir, "server"), []byte("https://h.example\n"), 0o600)
+	var opened []string
+	defer func(f func(string)) { openBrowser = f }(openBrowser)
+	openBrowser = func(u string) { opened = append(opened, u) }
+	a := &app{port: "7879"}
+	stay := a.stay("http://localhost:7879/app.html")
+	for _, c := range []struct{ loaded, back, opened string }{
+		{"http://localhost:7879/projects.html", "", ""},
+		{"https://github.com/part-avocado/helios", "http://localhost:7879/projects.html", "https://github.com/part-avocado/helios"},
+		{"http://127.0.0.1:7879/settings.html#sync", "", ""},
+		{"http://localhost:7879/docs.html#quick-start", "http://127.0.0.1:7879/settings.html#sync", "https://h.example/docs.html#quick-start"},
+		{"http://localhost:7880/app.html", "http://127.0.0.1:7879/settings.html#sync", "http://localhost:7880/app.html"},
+		{"about:blank", "http://127.0.0.1:7879/settings.html#sync", ""},
+	} {
+		opened = nil
+		if got := stay(c.loaded); got != c.back {
+			t.Errorf("stay(%q) = %q, want %q", c.loaded, got, c.back)
+		}
+		if want := []string{c.opened}; c.opened == "" && opened != nil || c.opened != "" && !reflect.DeepEqual(opened, want) {
+			t.Errorf("stay(%q) opened %q, want %q", c.loaded, opened, c.opened)
+		}
+	}
+	// With no site connected, the site's own pages have nowhere to open.
+	os.Remove(filepath.Join(dir, "server"))
+	if open, away := a.outside("http://localhost:7879/review/"); open != "" || !away {
+		t.Errorf("outside(/review/) with no site = %q, %v", open, away)
 	}
 }

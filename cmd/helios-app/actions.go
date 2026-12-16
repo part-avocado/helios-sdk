@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -493,29 +494,64 @@ func (a *app) loginState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, l.view())
 }
 
-// open shows a page of your helios site, or the login page the CLI asked
-// for, in the default browser. Nothing else: a page can't use the app to
-// open whatever it likes.
+// open shows a link from the app's pages in the default browser: a web
+// page, one of the app's own pages, or for a page of the site's own, that
+// page on the connected site. Only web addresses: a page can't use the app
+// to start other programs. Only the app's pages can ask (localOnly).
 func (a *app) open(w http.ResponseWriter, r *http.Request) {
 	var body struct{ URL string }
 	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body)
-	u, err := url.Parse(body.URL)
-	allowed := []string{settings()["site"].(string)}
-	a.mu.Lock()
-	if a.signIn != nil {
-		allowed = append(allowed, a.signIn.view()["url"].(string))
+	target, away := a.outside(body.URL)
+	if !away {
+		target = body.URL
 	}
-	a.mu.Unlock()
-	ok := false
-	for _, s := range allowed {
-		if site, perr := url.Parse(s); perr == nil && site.Host != "" && err == nil && u.Scheme == site.Scheme && u.Host == site.Host {
-			ok = true
-		}
-	}
-	if !ok {
-		http.Error(w, "forbidden", http.StatusForbidden)
+	if target == "" {
+		http.Error(w, "nothing to open", http.StatusForbidden)
 		return
 	}
-	openBrowser(u.String())
+	openBrowser(target)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// stay keeps the window on the app's pages, whatever a page does: when one
+// somewhere else loads in it, the app opens that in the default browser,
+// as open would, and takes the window back to the last of its own pages,
+// or home.
+func (a *app) stay(home string) func(loaded string) string {
+	last := home
+	return func(loaded string) string {
+		open, away := a.outside(loaded)
+		if !away {
+			last = loaded
+			return ""
+		}
+		log.Printf("the window left for %q; back to %s", loaded, last)
+		if open != "" {
+			openBrowser(open)
+		}
+		return last
+	}
+}
+
+// outside reports whether an address is somewhere other than the app's own
+// pages, and if so, what to show in the default browser instead: a web page
+// as it is, and a page the app doesn't show from the site the CLI serves
+// (such as docs.html or /review/) on the connected site, or nothing.
+func (a *app) outside(addr string) (open string, away bool) {
+	u, err := url.Parse(addr)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", true
+	}
+	_, port, _ := net.SplitHostPort(u.Host)
+	if host := u.Hostname(); u.Scheme != "http" || port != a.port || (host != "localhost" && !net.ParseIP(host).IsLoopback()) {
+		return u.String(), true
+	}
+	if _, ok := pages[u.Path]; ok || u.Path == "/" {
+		return "", false
+	}
+	site, err := url.Parse(settings()["site"].(string))
+	if err != nil || (site.Scheme != "http" && site.Scheme != "https") || site.Host == "" {
+		return "", true
+	}
+	return site.ResolveReference(&url.URL{Path: u.Path, RawQuery: u.RawQuery, Fragment: u.Fragment}).String(), true
 }
