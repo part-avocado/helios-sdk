@@ -20,6 +20,12 @@ func tied(name string, args ...string) *exec.Cmd {
 	return exec.Command("/bin/sh", append([]string{"-c", `"$0" "$@" & read x; kill $!`, name}, args...)...)
 }
 
+// guarded is tied for a command that ends by itself: the shell waits for
+// it and exits with its status, and still stops it if the app goes first.
+func guarded(name string, args ...string) *exec.Cmd {
+	return exec.Command("/bin/sh", append([]string{"-c", `exec 3<&0; "$0" "$@" </dev/null & p=$!; { read x <&3; kill $p; } & w=$!; wait $p; s=$?; kill $w 2>/dev/null; exit $s`, name}, args...)...)
+}
+
 // tie is for Windows; on Unix, tied and the core host's end of input do its job.
 func tie(*os.Process) {}
 

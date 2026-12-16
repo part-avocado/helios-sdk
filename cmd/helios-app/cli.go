@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -167,15 +166,26 @@ func (d *dashboard) stop() {
 	d.cmd.Wait()
 }
 
-// runCLI runs the CLI with args and returns what it printed.
+// runCLI runs the CLI with args and returns what it printed. The CLI
+// stops when the app does, even when the app is killed, and after two
+// minutes.
 func runCLI(cli string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, cli, args...)
+	cmd := guarded(cli, args...)
 	hideWindow(cmd)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out // with no input, a question gets no answer instead of waiting
-	err := cmd.Run()
+	life, err := cmd.StdinPipe()
+	if err != nil {
+		return "", err
+	}
+	defer life.Close()
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	tie(cmd.Process)
+	timer := time.AfterFunc(2*time.Minute, func() { life.Close() })
+	defer timer.Stop()
+	err = cmd.Wait()
 	return out.String(), err
 }
 

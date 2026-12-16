@@ -19,6 +19,9 @@ func hideWindow(cmd *exec.Cmd) {
 // tied is command: tie stops it with the app on Windows.
 func tied(name string, args ...string) *exec.Cmd { return command(name, args...) }
 
+// guarded is tied for a command that ends by itself; tie does the rest.
+func guarded(name string, args ...string) *exec.Cmd { return command(name, args...) }
+
 // job holds the processes the app starts, and ends them when the app exits
 // for any reason, since Windows lets a killed process's children run on.
 var job = func() syscall.Handle {
