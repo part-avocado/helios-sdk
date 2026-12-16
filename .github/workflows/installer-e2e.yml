@@ -1,7 +1,8 @@
 # Tries each installer on the OS it targets and checks the app end to end:
 # install, CLI install, setup, window or browser, live updates, idle use,
 # quitting, keeping a newer CLI, and uninstalling. Builds the installers from
-# the chosen commit, or tests a published release.
+# the chosen commit, or tests a published release. With installers built
+# here, it also updates the app from one version to the next.
 name: Installer E2E
 
 on:
@@ -36,6 +37,14 @@ jobs:
         with:
           name: installers-${{ matrix.os }}
           path: dist/*
+      # Two releases for the update test: the app at v0.0.1 updates to v0.0.2.
+      - run: |
+          scripts/package.sh ${{ matrix.os }} updates/v0.0.1 v0.0.1
+          scripts/package.sh ${{ matrix.os }} updates/v0.0.2 v0.0.2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: updates-${{ matrix.os }}
+          path: updates
 
   test:
     needs: build
@@ -109,4 +118,44 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.runner }}-${{ matrix.asset }}-${{ matrix.expect }}${{ matrix.flags }}${{ matrix.webkit && '-webkit' || '' }}
+          path: e2e-out
+
+  update:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    name: "Update: ${{ matrix.name }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Windows x64 (amd64 setup)", runner: windows-latest, asset: windows_amd64_setup.exe }
+          - { name: "Windows x64 (386 setup)", runner: windows-latest, asset: windows_386_setup.exe }
+          - { name: "Windows 11 Arm (arm64 setup)", runner: windows-11-arm, asset: windows_arm64_setup.exe }
+          - { name: "Ubuntu 24.04 x64 (.deb)", runner: ubuntu-24.04, asset: amd64.deb }
+          - { name: "macOS Apple silicon (.dmg)", runner: macos-latest, asset: macos.dmg }
+          - { name: "macOS Intel (.dmg)", runner: macos-15-intel, asset: macos.dmg }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: updates-*
+          path: updates
+          merge-multiple: true
+      - name: Test (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: bash .github/e2e/test-update-unix.sh updates ${{ matrix.asset }}
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & .github\e2e\test-update-windows.ps1 -Releases updates -Asset ${{ matrix.asset }}
+          exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-${{ matrix.runner }}-${{ matrix.asset }}
           path: e2e-out
