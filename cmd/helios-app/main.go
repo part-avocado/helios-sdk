@@ -77,7 +77,7 @@ func main() {
 		fail(err)
 	}
 
-	a := &app{cli: cli, dash: dash, appDir: appDir, updates: updates, focus: make(chan struct{}, 1), restart: make(chan struct{}, 1)}
+	a := &app{cli: cli, port: portOf(ln.Addr()), dash: dash, appDir: appDir, updates: updates, focus: make(chan struct{}, 1), restart: make(chan struct{}, 1)}
 	go a.watchJournal()
 	go func() {
 		// Once the window is up, so an old laptop draws it first.
@@ -91,7 +91,7 @@ func main() {
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	url := origin + "/app.html"
 	if !*browser {
-		w, err := openWindow(url, origin)
+		w, err := openWindow(url, origin, a.stay(url))
 		if err == nil {
 			a.window = w
 			go func() {

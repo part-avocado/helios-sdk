@@ -31,7 +31,8 @@ func guarded(name string, args ...string) *exec.Cmd {
 // tie is for Windows; on Unix, tied and the core host's end of input do its job.
 func tie(*os.Process) {}
 
-func openBrowser(url string) {
+// openBrowser is a variable so tests can see what would open.
+var openBrowser = func(url string) {
 	name := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		name = "open"

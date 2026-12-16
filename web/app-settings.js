@@ -194,7 +194,7 @@ $('report-form').addEventListener('submit', async (e) => {
 	if (r.ok) $('report-text').value = ''
 })
 
-$('open-browser').addEventListener('click', () => window.open(location.origin + '/app.html', '_blank'))
+$('open-browser').addEventListener('click', () => post('/app/open', { url: location.origin + '/app.html' }).catch(() => {}))
 $('uninstall').addEventListener('click', async (e) => {
 	const button = e.currentTarget // gone from the event once it is awaited
 	const all = $('uninstall-data').checked

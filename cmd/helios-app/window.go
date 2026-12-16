@@ -77,8 +77,10 @@ func coreHost() (path, version string, err error) {
 	return host, info.Engine + " " + info.Version, nil
 }
 
-// openWindow starts the core host and opens one window on url.
-func openWindow(url, origin string) (*window, error) {
+// openWindow starts the core host and opens one window on url. Each time a
+// page finishes loading in it, back says where the window should go
+// instead, or "" to stay.
+func openWindow(url, origin string, back func(loaded string) string) (*window, error) {
 	host, engine, err := coreHost()
 	if err != nil {
 		return nil, err
@@ -129,7 +131,7 @@ func openWindow(url, origin string) (*window, error) {
 	}
 
 	created := make(chan json.RawMessage, 1)
-	go w.serve(r, created)
+	go w.serve(r, created, back)
 	w.request("window.create", map[string]any{"url": url, "title": "Helios", "width": 1180, "height": 800})
 	select {
 	case res := <-created:
@@ -152,7 +154,7 @@ func openWindow(url, origin string) (*window, error) {
 
 // serve reads the host's messages until it exits. The first response is
 // window.create's; closing the window ends the app.
-func (w *window) serve(r *bufio.Reader, created chan json.RawMessage) {
+func (w *window) serve(r *bufio.Reader, created chan json.RawMessage, back func(string) string) {
 	defer func() {
 		w.cmd.Wait()
 		close(w.done)
@@ -168,6 +170,15 @@ func (w *window) serve(r *bufio.Reader, created chan json.RawMessage) {
 			w.send(map[string]any{"id": m.ID, "error": map[string]string{"code": "no_handler", "message": "no handler"}})
 		case m.Event == "window.closed":
 			w.request("app.quit", nil)
+		case m.Event == "webview.loaded":
+			var p struct {
+				WindowID int    `json:"windowId"`
+				URL      string `json:"url"`
+			}
+			json.Unmarshal(m.Params, &p)
+			if to := back(p.URL); to != "" {
+				w.request("webview.navigate", map[string]any{"windowId": p.WindowID, "url": to})
+			}
 		case m.Event == "menu.clicked":
 		case m.ID != 0 && created != nil:
 			if m.Error != nil {
