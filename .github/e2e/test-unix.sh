@@ -165,7 +165,7 @@ shot window-first-start
 # window (where openbox puts it on the 1440x960 screen); elsewhere, send what it sends.
 if [ "$os" = Linux ] && [ "$ENGINE" != browser ]; then
 	xdotool search --name '^Helios$' getwindowgeometry >>"$out/click.log" 2>&1
-	xdotool mousemove 265 561 click 1
+	xdotool mousemove 253 586 click 1
 	for _ in $(seq 90); do [ -e "$DATA/app/setup-done" ] && break; sleep 1; done
 	[ -e "$DATA/app/setup-done" ] && res setup-click PASS "clicking Start tracking ran helios setup" || res setup-click FAIL "no setup-done 90 s after the click"
 	sleep 2
@@ -240,8 +240,16 @@ fi
 pkill -f 'dashboard -no-open|neutron-(webkitgtk|wkwebview)-host' 2>/dev/null
 sleep 1
 
-# A newer installed CLI stays; an older one is replaced.
-for v in v1.8.0 v1.6.0; do
+# A newer installed CLI stays; an older one is replaced. The newer one is
+# the latest release, once there is one newer than the CLI the app bundles.
+latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/part-avocado/helios/releases/latest | sed 's|.*/||')
+newer=
+if [ -n "$latest" ] && [ "$latest" != "$want" ] && [ "$(printf '%s\n%s\n' "$want" "$latest" | sort -V | tail -1)" = "$latest" ]; then
+	newer=$latest
+else
+	res keep-newer-cli INFO "no release newer than $want to test with"
+fi
+for v in $newer v1.6.0; do
 	new_home
 	mkdir -p "$(dirname "$CLI")"
 	curl -fsSL -o "$CLI" "https://github.com/part-avocado/helios/releases/download/$v/helios_${gos}_${garch}" && chmod +x "$CLI"
@@ -249,8 +257,8 @@ for v in v1.8.0 v1.6.0; do
 	if start_app "run-$v"; then
 		have=$("$CLI" -version | sed 's/^helios //')
 		sum1=$(shasum -a 256 "$CLI" | cut -d' ' -f1)
-		if [ $v = v1.8.0 ]; then
-			[ "$have" = v1.8.0 ] && [ "$sum0" = "$sum1" ] && res keep-newer-cli PASS "installed v1.8.0 kept (app bundles $want)" || res keep-newer-cli FAIL "installed CLI is now $have"
+		if [ $v != v1.6.0 ]; then
+			[ "$have" = $v ] && [ "$sum0" = "$sum1" ] && res keep-newer-cli PASS "installed $v kept (app bundles $want)" || res keep-newer-cli FAIL "installed CLI is now $have"
 		else
 			[ "$have" = "$want" ] && res replace-older-cli PASS "installed v1.6.0 replaced with $have" || res replace-older-cli FAIL "installed CLI is $have"
 		fi

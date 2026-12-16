@@ -220,16 +220,23 @@ if (StartApp run2) {
 } else { Res restart FAIL 'did not start again' }
 CleanUp
 
-# A newer installed CLI stays; an older one is replaced.
-foreach ($v in 'v1.8.0', 'v1.6.0') {
+# A newer installed CLI stays; an older one is replaced. The newer one is
+# the latest release, once there is one newer than the CLI the app bundles.
+$versions = @('v1.6.0')
+try {
+	$latest = ((Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -ErrorAction SilentlyContinue 'https://github.com/part-avocado/helios/releases/latest').Headers.Location -split '/')[-1]
+} catch { $latest = (($_.Exception.Response.Headers.Location.ToString()) -split '/')[-1] }
+if ($latest -and [version]($latest.TrimStart('v')) -gt [version]($want.TrimStart('v'))) { $versions = @($latest, 'v1.6.0') }
+else { Res keep-newer-cli INFO "no release newer than $want to test with" }
+foreach ($v in $versions) {
 	NewHome
 	New-Item -ItemType Directory -Force (Split-Path $cli) | Out-Null
 	Invoke-WebRequest -UseBasicParsing "https://github.com/part-avocado/helios/releases/download/$v/helios_windows_$garch.exe" -OutFile $cli
 	$sum0 = Sha $cli
 	if (StartApp "run-$v") {
 		$have = (& $cli -version) -replace '^helios ', ''
-		if ($v -eq 'v1.8.0') {
-			if ($have -eq 'v1.8.0' -and (Sha $cli) -eq $sum0) { Res keep-newer-cli PASS "installed v1.8.0 kept (app bundles $want)" } else { Res keep-newer-cli FAIL "installed CLI is now $have" }
+		if ($v -ne 'v1.6.0') {
+			if ($have -eq $v -and (Sha $cli) -eq $sum0) { Res keep-newer-cli PASS "installed $v kept (app bundles $want)" } else { Res keep-newer-cli FAIL "installed CLI is now $have" }
 		} else {
 			if ($have -eq $want) { Res replace-older-cli PASS "installed v1.6.0 replaced with $have" } else { Res replace-older-cli FAIL "installed CLI is $have" }
 		}
